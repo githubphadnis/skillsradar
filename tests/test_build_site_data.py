@@ -130,6 +130,36 @@ class BuildSiteDataTests(unittest.TestCase):
         s2 = no_stars["trends"]["superpowers"]["stars"]
         self.assertEqual((s2["count"], [pt["value"] for pt in s2["points"]]), (1, [100]))
 
+    def _run_same_day_stars(self, tmp, stars_first, stars_second):
+        t = Path(tmp)
+        pfile = t / "radar.json"
+        out = t / "data" / "radar.json"
+        hist = t / "data" / "history"
+        reg = t / "registry.json"
+        reg.write_text(json.dumps(REGISTRY), encoding="utf-8")
+        pfile.write_text(json.dumps(payload(in_registry=[], candidates=[cand()])), encoding="utf-8")
+        base = ["--radar", str(pfile), "--registry", str(reg), "--out", str(out),
+                "--history-dir", str(hist), "--usage", str(t / "missing-usage.json")]
+        s1 = t / "stars1.json"; s1.write_text(json.dumps({"stars": stars_first}), encoding="utf-8")
+        s2 = t / "stars2.json"; s2.write_text(json.dumps({"stars": stars_second}), encoding="utf-8")
+        self.assertEqual(bsd.main(base + ["--stars", str(s1)]), 0)
+        first = json.loads(out.read_text(encoding="utf-8"))["trends"]["superpowers"]["stars"]["points"]
+        self.assertEqual(first, [{"label": "2026-12-30", "value": 100}])
+        self.assertEqual(bsd.main(base + ["--stars", str(s2)]), 0)
+        return json.loads(out.read_text(encoding="utf-8"))["trends"]["superpowers"]["stars"]
+
+    def test_partial_stars_same_day_refresh_keeps_prior_point(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stars = self._run_same_day_stars(tmp, {"superpowers": 100}, {})
+            self.assertEqual(stars["points"], [{"label": "2026-12-30", "value": 100}])
+            self.assertEqual((stars["count"], stars["current"]), (1, 100))
+
+    def test_partial_stars_same_day_refresh_overrides_when_present(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stars = self._run_same_day_stars(tmp, {"superpowers": 100}, {"superpowers": 150})
+            self.assertEqual(stars["points"], [{"label": "2026-12-30", "value": 150}])
+            self.assertEqual((stars["count"], stars["current"]), (1, 150))
+
     def test_scripts_run_directly_from_repo_root(self):
         root = Path(__file__).resolve().parents[1]
         for script in ("tools/build_site_data.py", "tools/build_usage.py"):

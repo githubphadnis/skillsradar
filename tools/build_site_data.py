@@ -383,7 +383,8 @@ def main(argv: list[str] | None = None) -> int:
                     stars = loaded_stars["stars"]
 
         history = load_history(args.history_dir, extra_warnings)
-        history = [s for s in history if s["generated"] != payload["generated"]]
+        # Keep same-date history: the current site is appended last, so its own/stars values
+        # override that date while stored points survive a partial stars fetch.
 
         thresholds = {
             "min_stars": args.min_stars,
