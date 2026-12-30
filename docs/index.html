@@ -13,10 +13,16 @@
   <a class="skip-link" href="#candidates">Skip to candidates</a>
 
   <header class="site-header">
-    <h1>Skills Radar</h1>
-    <p class="tagline">Agent skills worth adopting — scored daily from GitHub</p>
-    <p id="last-generated" class="meta-line"></p>
-    <p id="thresholds-line" class="meta-line"></p>
+    <div class="masthead">
+      <div class="masthead-title">
+        <h1>Skills Radar</h1>
+        <p class="tagline">Agent skills worth adopting — scored daily from GitHub</p>
+      </div>
+      <div class="masthead-meta">
+        <p id="last-generated" class="meta-line"></p>
+        <p id="thresholds-line" class="meta-line"></p>
+      </div>
+    </div>
     <nav class="section-nav" aria-label="Sections">
       <a href="#candidates">Candidates</a>
       <a href="#adopted">Adopted</a>
@@ -27,7 +33,7 @@
     </nav>
   </header>
 
-  <div id="status-notice" class="status-notice" role="status" hidden></div>
+  <div id="status-notice" class="status-notice" role="status" aria-live="polite" hidden></div>
 
   <main>
     <section id="candidates" class="section" aria-labelledby="candidates-heading">
@@ -63,7 +69,8 @@
         </div>
       </div>
 
-      <ol id="candidate-list" class="candidate-list"></ol>
+      <p id="candidate-count" class="result-count" aria-live="polite"></p>
+      <ol id="candidate-list" class="candidate-list" aria-label="Ranked candidates"></ol>
     </section>
 
     <section id="adopted" class="section" aria-labelledby="adopted-heading">

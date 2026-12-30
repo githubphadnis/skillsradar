@@ -90,12 +90,32 @@ function showNotice(message) {
   notice.hidden = false;
 }
 
+function updateCandidateCount(total, shown) {
+  const count = document.getElementById("candidate-count");
+  if (!count) return;
+  count.textContent = total + (total === 1 ? " candidate · " : " candidates · ") + shown + " shown";
+}
+
+function appendReason(chips, reason, className) {
+  const text = String(reason);
+  const chip = make("span", className);
+  const parts = text.match(/^(.*?)\s+([+\-\u2212]\d+)$/);
+  if (parts) {
+    chip.appendChild(make("span", "chip-label", parts[1] + " "));
+    chip.appendChild(make("span", "chip-points", parts[2]));
+  } else {
+    chip.textContent = text;
+  }
+  chips.appendChild(chip);
+}
+
 function renderCandidates(site) {
   const list = document.getElementById("candidate-list");
   if (!list) return;
   list.textContent = "";
   const candidates = Array.isArray(site && site.candidates) ? site.candidates : [];
   const visible = filterCandidates(candidates, filterState);
+  updateCandidateCount(candidates.length, visible.length);
   if (visible.length === 0) {
     list.appendChild(make("li", "empty-state", "No candidates match these filters."));
     return;
@@ -121,10 +141,10 @@ function renderCandidates(site) {
 
     const chips = make("div", "chips");
     (Array.isArray(cand.reasons) ? cand.reasons : []).forEach((reason) => {
-      chips.appendChild(make("span", "chip", reason));
+      appendReason(chips, reason, "chip");
     });
     (Array.isArray(cand.flags) ? cand.flags : []).forEach((flag) => {
-      chips.appendChild(make("span", "flag", flag));
+      appendReason(chips, flag, "flag");
     });
     if (chips.childNodes.length > 0) body.appendChild(chips);
 
