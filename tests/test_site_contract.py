@@ -1,11 +1,28 @@
-import re, unittest
+import html as html_lib
+import re
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
-IDS = ["last-generated", "status-notice", "candidates", "search", "filter-opencode",
-       "filter-licence", "filter-hide-flagged", "sort", "candidate-list", "adopted",
-       "adopted-strip", "trends", "trends-list", "how-we-score", "how-to-adopt", "credits"]
+IDS = ["manifesto", "last-generated", "status-notice", "candidates", "search",
+       "filter-opencode", "filter-licence", "filter-hide-flagged", "sort",
+       "candidate-count", "candidate-list", "pagination", "page-prev", "page-info",
+       "page-next", "how-we-score", "thresholds-line", "query-list", "credits"]
+
+MANIFESTO_STRIKE = (
+    "world peace, famine & hunger, ugly people, and I want to thank my plastic "
+    "surgeon for helping me get this far in life and one day I hope to be able "
+    "to make a difference"
+)
+MANIFESTO_COPY = (
+    "This site is the result of having watched a gazillion videos and read hundreds "
+    "(ok maybe tens) of articles about this or that skill which promises to solve all "
+    "the problems (" + MANIFESTO_STRIKE + " ... shit!! wrong agent window!! ...) and "
+    "then not being able to find it when needed or not remembering the name. If "
+    "someone else wrote bad shit and you decided to use it, don’t shoot me!"
+)
+
 
 class SiteContractTests(unittest.TestCase):
     def setUp(self):
@@ -21,6 +38,45 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn("viewport", self.html)
         self.assertTrue((DOCS / ".nojekyll").exists())
 
+    def test_adopted_trends_and_how_to_adopt_removed(self):
+        for i in ("adopted", "adopted-strip", "trends", "trends-list", "how-to-adopt"):
+            self.assertNotIn(f'id="{i}"', self.html)
+        for text in ("Adopted packs", "How to adopt", "Weekly trends", "Trending"):
+            self.assertNotIn(text, self.html)
+        for needle in ("renderAdopted", "renderTrends", "adopted-strip", "trends-list"):
+            self.assertNotIn(needle, self.js)
+        for href in ('href="#adopted"', 'href="#trends"', 'href="#how-to-adopt"'):
+            self.assertNotIn(href, self.html)
+
+    def test_nav_links_only_visible_sections(self):
+        links = re.findall(r'<nav class="top"[^>]*>(.*?)</nav>', self.html, re.DOTALL)
+        self.assertEqual(len(links), 1)
+        hrefs = re.findall(r'href="([^"]+)"', links[0])
+        self.assertEqual(hrefs, ["#candidates", "#how-we-score", "#credits"])
+
+    def test_manifesto_copy_is_verbatim_with_del_markup(self):
+        self.assertIn(">Built for developers<", self.html)
+        match = re.search(r'<p class="manifesto-body">(.*?)</p>', self.html, re.DOTALL)
+        self.assertIsNotNone(match)
+        raw = match.group(1)
+        self.assertIn(f"<del>{MANIFESTO_STRIKE.replace('&', '&amp;')}</del>", raw)
+        plain = html_lib.unescape(re.sub(r"<[^>]+>", "", raw))
+        self.assertEqual(plain, MANIFESTO_COPY)
+
+    def test_scoring_and_credits_are_collapsed_details_in_footer(self):
+        footer = self.html[self.html.index("<footer"):]
+        self.assertIn('<details id="how-we-score" class="fold">', footer)
+        self.assertIn('<details id="credits" class="fold">', footer)
+        self.assertIn("<summary>How we score</summary>", footer)
+        self.assertIn("<summary>Credits</summary>", footer)
+        score_block = footer[footer.index('id="how-we-score"'):footer.index('id="credits"')]
+        for needle in ('id="thresholds-line"', 'id="query-list"', "score-table", "Honest limits"):
+            self.assertIn(needle, score_block)
+        credits_block = footer[footer.index('id="credits"'):]
+        for needle in ("CREDITS.md", "Built with the OC Baseline framework", "MIT"):
+            self.assertIn(needle, credits_block)
+        self.assertIn("Skills Radar · MIT", footer)
+
     def test_no_html_injection_apis_or_inline_handlers(self):
         for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
             self.assertNotIn(bad, self.js)
@@ -35,6 +91,7 @@ class SiteContractTests(unittest.TestCase):
         policy = m.group(1)
         self.assertIn("default-src 'self'", policy)
         self.assertIn("script-src 'self'", policy)
+        self.assertIn("style-src 'self'", policy)
 
     def test_no_external_resources_or_libraries(self):
         self.assertIsNone(re.search(r'(?:src|href)="https?://', self.html))
@@ -54,12 +111,13 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn('DATA_UNAVAILABLE_MESSAGE = "Radar data unavailable"', self.js)
         self.assertIn(".catch(", self.js)
         self.assertIn("status-notice", self.js)
-        # renders static parts even when fetch fails: init sets last-generated before load resolves
         self.assertIn("last-generated", self.js)
+        self.assertIn("if (!site || !Array.isArray(site.candidates))", self.js)
+        self.assertNotIn("site.adopted", self.js)
 
     def test_content_sections_present(self):
-        for text in ("Skills Radar", "How we score", "How to adopt", "Credits",
-                     "Built with the OC Baseline framework", "MIT"):
+        for text in ("Skills Radar", "Built for developers", "How we score", "Credits",
+                     "Built with the OC Baseline framework", "MIT", "wrong agent window"):
             self.assertIn(text, self.html)
         self.assertIn("prefers-reduced-motion", self.css)
 
@@ -84,3 +142,13 @@ class SiteContractTests(unittest.TestCase):
         text = favicon.read_text(encoding="utf-8")
         self.assertTrue(text.startswith("<svg"))
         self.assertLess(len(text.encode("utf-8")), 1024)
+
+    def test_skip_link_landmarks_and_responsive_breakpoints(self):
+        self.assertIn('class="skip-link" href="#candidates"', self.html)
+        for landmark in ("<header", "<nav", "<main", "<footer", "<details"):
+            self.assertIn(landmark, self.html)
+        self.assertIn("aria-live", self.html)
+        self.assertIn('id="candidate-count" class="result-count" aria-live="polite"', self.html)
+        self.assertIn("@media (max-width: 720px)", self.css)
+        self.assertIn("@media (max-width: 480px)", self.css)
+        self.assertIn(":focus-visible", self.css)

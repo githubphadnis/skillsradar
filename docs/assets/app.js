@@ -4,6 +4,16 @@ const DATA_URL = "data/radar.json";
 const DATA_UNAVAILABLE_MESSAGE = "Radar data unavailable";
 const PAGE_SIZE = 25;
 
+const TREND_VIEWS = {
+  up: { glyph: "↑", label: "trending up", className: "trend-up" },
+  flat: { glyph: "→", label: "trending flat", className: "trend-flat" },
+  down: { glyph: "↓", label: "trending down", className: "trend-down" },
+};
+
+function trendView(trend) {
+  return Object.prototype.hasOwnProperty.call(TREND_VIEWS, trend) ? TREND_VIEWS[trend] : TREND_VIEWS.flat;
+}
+
 const filterState = {
   query: "",
   opencodeOnly: false,
@@ -186,39 +196,19 @@ function renderCandidates(site) {
 
     item.appendChild(body);
 
+    const trend = trendView(cand.trend);
+    const trendCell = make("span", "candidate-trend " + trend.className, trend.glyph);
+    trendCell.setAttribute("role", "img");
+    trendCell.setAttribute("aria-label", trend.label);
+    trendCell.setAttribute("title", trend.label);
+    item.appendChild(trendCell);
+
     const score = make("div", "candidate-score");
     score.appendChild(make("span", null, String(cand.score ?? 0)));
     score.appendChild(make("small", null, "score"));
     item.appendChild(score);
 
     list.appendChild(item);
-  });
-}
-
-function badgeFor(updateAvailable) {
-  if (updateAvailable === true) return { text: "update available", className: "badge badge-update" };
-  if (updateAvailable === false) return { text: "up to date", className: "badge badge-ok" };
-  return { text: "not checked", className: "badge badge-unknown" };
-}
-
-function renderAdopted(site) {
-  const strip = document.getElementById("adopted-strip");
-  if (!strip) return;
-  strip.textContent = "";
-  const adopted = Array.isArray(site && site.adopted) ? site.adopted : [];
-  if (adopted.length === 0) {
-    strip.appendChild(make("p", "empty-state", "No adopted packs yet."));
-    return;
-  }
-  adopted.forEach((pack) => {
-    const card = make("article", "adopted-card");
-    const title = make("h3", "adopted-title");
-    title.appendChild(repoRef(pack.repo, pack.id || "unknown pack"));
-    card.appendChild(title);
-    if (pack.status) card.appendChild(make("p", "adopted-status", "status: " + pack.status));
-    const badge = badgeFor(pack.update_available);
-    card.appendChild(make("span", badge.className, badge.text));
-    strip.appendChild(card);
   });
 }
 
@@ -320,19 +310,26 @@ function wirePagination() {
   if (next) next.addEventListener("click", () => step(1));
 }
 
+function openTargetDetails() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const target = id ? document.getElementById(id) : null;
+  if (target && target.tagName === "DETAILS") target.open = true;
+}
+
 async function init() {
   const generated = document.getElementById("last-generated");
   if (generated) generated.textContent = "Loading radar data…";
   readFilterState();
   wireFilters();
   wirePagination();
+  openTargetDetails();
   await fetch(DATA_URL)
     .then((response) => {
       if (!response.ok) throw new Error(String(response.status));
       return response.json();
     })
     .then((site) => {
-      if (!site || !Array.isArray(site.candidates) || !Array.isArray(site.adopted)) {
+      if (!site || !Array.isArray(site.candidates)) {
         throw new Error("Malformed radar data");
       }
       currentSite = site;
@@ -340,115 +337,10 @@ async function init() {
       currentPage = 1;
       renderStatic(site);
       renderCandidates(site);
-      renderAdopted(site);
-      if (typeof renderTrends === "function") renderTrends(site);
     })
     .catch(() => showNotice(DATA_UNAVAILABLE_MESSAGE));
 }
 
 document.addEventListener("DOMContentLoaded", init);
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-const TREND_METRICS = [
-  { key: "stars", label: "GitHub stars (public)", className: "spark-stars" },
-  { key: "clean_runs", label: "clean scorecard runs (internal)", className: "spark-clean" },
-];
-
-function renderSparkline(points, label) {
-  const values = points.map((point) => Number(point && point.value) || 0);
-  const width = 120;
-  const height = 32;
-  const padX = 3;
-  const padY = 4;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min;
-  const step = (width - padX * 2) / Math.max(values.length - 1, 1);
-  const coords = values.map((value, index) => {
-    const x = padX + index * step;
-    const y = span === 0 ? height / 2 : padY + (1 - (value - min) / span) * (height - padY * 2);
-    return x.toFixed(2) + "," + y.toFixed(2);
-  });
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", "0 0 120 32");
-  svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", label);
-  svg.setAttribute("class", "spark-svg");
-  const polyline = document.createElementNS(SVG_NS, "polyline");
-  polyline.setAttribute("points", coords.join(" "));
-  polyline.setAttribute("fill", "none");
-  polyline.setAttribute("stroke-width", "2");
-  polyline.setAttribute("stroke-linecap", "round");
-  polyline.setAttribute("stroke-linejoin", "round");
-  svg.appendChild(polyline);
-  return svg;
-}
-
-function renderTrendTable(points) {
-  const details = make("details", "trend-table");
-  details.appendChild(make("summary", null, "Data table"));
-  const table = make("table");
-  const tbody = make("tbody");
-  if (points.length === 0) {
-    const row = make("tr");
-    row.appendChild(make("td", null, "No points yet"));
-    tbody.appendChild(row);
-  } else {
-    points.forEach((point) => {
-      const row = make("tr");
-      const label = make("th", null, point && point.label !== undefined ? point.label : "unknown");
-      label.setAttribute("scope", "row");
-      row.appendChild(label);
-      row.appendChild(make("td", null, point && point.value !== undefined ? point.value : ""));
-      tbody.appendChild(row);
-    });
-  }
-  table.appendChild(tbody);
-  details.appendChild(table);
-  return details;
-}
-
-function renderTrends(site) {
-  const list = document.getElementById("trends-list");
-  if (!list) return;
-  list.textContent = "";
-  const adopted = Array.isArray(site && site.adopted) ? site.adopted : [];
-  const trends = site && site.trends && typeof site.trends === "object" ? site.trends : {};
-  if (adopted.length === 0) {
-    list.appendChild(make("p", "empty-state", "No adopted packs yet."));
-    return;
-  }
-  adopted.forEach((entry) => {
-    const card = make("article", "trend-card");
-    card.dataset.packId = entry.id;
-    const title = make("h3", "trend-title");
-    title.appendChild(repoRef(entry.repo, entry.id || "unknown pack"));
-    card.appendChild(title);
-    card.appendChild(make("p", "trend-caption", "Stars (public, daily) and clean scorecard runs (internal, weekly)."));
-    const series = make("div", "trend-series");
-    const packTrends = trends[entry.id] && typeof trends[entry.id] === "object" ? trends[entry.id] : {};
-    TREND_METRICS.forEach((metric) => {
-      const trend = packTrends[metric.key] && typeof packTrends[metric.key] === "object"
-        ? packTrends[metric.key]
-        : { state: "collecting", count: 0, current: null, points: [] };
-      const points = Array.isArray(trend.points) ? trend.points : [];
-      const block = make("div", "trend-metric");
-      block.appendChild(make("p", "trend-label", metric.label));
-      if (trend.state === "ready" && points.length >= 2) {
-        const spark = renderSparkline(points, metric.label);
-        spark.classList.add(metric.className);
-        block.appendChild(spark);
-      } else {
-        const count = Number.isFinite(Number(trend.count)) ? Number(trend.count) : 0;
-        const current = trend.current !== null && trend.current !== undefined
-          ? " · current " + trend.current
-          : " · no data yet";
-        block.appendChild(make("p", "trend-collecting", `collecting trend (${count}/2)${current}`));
-      }
-      block.appendChild(renderTrendTable(points));
-      series.appendChild(block);
-    });
-    card.appendChild(series);
-    list.appendChild(card);
-  });
-}
+window.addEventListener("hashchange", openTargetDetails);
