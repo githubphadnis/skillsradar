@@ -1,6 +1,12 @@
 {
   "schema_version": 1,
-  "adapters": ["python", "node"],
-  "commands": [],
+  "adapters": [],
+  "commands": [
+    {
+      "name": "python-unittest",
+      "run": ["{python}", "-m", "unittest", "discover", "-s", "tests", "-v"],
+      "timeout_seconds": 120
+    }
+  ],
   "options": {}
 }
