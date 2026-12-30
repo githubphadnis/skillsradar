@@ -258,6 +258,7 @@ input[type="checkbox"] { width: 1.05rem; height: 1.05rem; margin: 0; accent-colo
 .chip { border-color: var(--accent-line); background: var(--accent-soft); color: #0a4c32; }
 .chip-points { color: var(--accent); font-weight: 600; }
 .flag { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn-ink); }
+.flag .chip-points { color: var(--warn-ink); }
 .empty-state { margin: 0; padding: 1.25rem; color: var(--muted); font-size: 0.9rem; }
 
 .adopted-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; }

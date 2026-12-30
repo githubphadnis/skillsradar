@@ -63,6 +63,10 @@ class SiteContractTests(unittest.TestCase):
             self.assertIn(text, self.html)
         self.assertIn("prefers-reduced-motion", self.css)
 
+    def test_flag_points_use_warning_colour(self):
+        # penalty points inside a warning flag must not inherit the green chip-points colour
+        self.assertIn(".flag .chip-points { color: var(--warn-ink); }", self.css)
+
     def test_favicon_link_and_file(self):
         self.assertIn('<link rel="icon" type="image/svg+xml" href="favicon.svg">', self.html)
         favicon = DOCS / "favicon.svg"
