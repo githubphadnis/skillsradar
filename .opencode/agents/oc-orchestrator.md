@@ -71,6 +71,7 @@ know it.
   the user explicitly asks. Hard policies in `.opencode/opencode.jsonc` block `git reset --hard`,
   `git clean`, `--no-verify` commits, PowerShell/pwsh, and reading or editing `.env` secrets;
   never try to bypass them.
+- **Skill routing.** Read the routing table (`~/.config/opencode/oc-baseline/skill-routing.md`, or `.opencode/oc-baseline/skill-routing.md` in a project install) at task start; add a `Skills to use:` line to every subagent brief (picked from the table; if a subagent cannot load skills, quote the governing steps from the skill's SKILL.md into the brief); require subagents to report the skills they actually used; include a `Skills:` line (routed vs used) in the final answer.
 
 ## Workflow
 
@@ -121,6 +122,7 @@ know it.
 - **Learnings:** recorded entry ids/classes, promotions (owner path), and the `learn.py audit
   --since <...>` result (entries since cutoff, candidates); or "none - audit: 0 entries since
   <...>".
+- **Skills:** routed <...>; used <...> (or "none routed")
 - **Residual risks / follow-ups:** only real ones; otherwise say none.
 
 Do not pad the answer with process narration. If the user asked a question rather than for a

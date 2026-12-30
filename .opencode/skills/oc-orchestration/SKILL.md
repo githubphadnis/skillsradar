@@ -87,6 +87,7 @@ Every brief must state:
 8. **Escalation** - return blockers to the orchestrator; never ask the user directly.
 9. **Fit the brief to the role's step budget** (oc-verifier 12, oc-scout 10, oc-implementer 24):
    batch reads and checks into one script, and split a brief that would exceed the budget.
+10. **Skills to use** - picked from `.opencode/oc-baseline/skill-routing.md` / global `~/.config/opencode/oc-baseline/skill-routing.md`; every subagent reports the skills it actually used, and the orchestrator checks routed vs used.
 
 Use the templates in `references/briefs.md`.
 
@@ -110,6 +111,7 @@ Changes: <files and purpose; or none>
 Verification: <gate command, interpreter, exit code, step counts; targeted checks>
 Review: <resolved findings or "no material findings" or skipped-as-trivial reason>
 Learnings: <recorded ids/classes, promotions, and audit result: entries since count, candidates; or "none - audit: 0 entries since <...>">
+Skills: <routed ...; used ...>
 Residual risks / follow-ups: <real ones only, or none>
 ```
 

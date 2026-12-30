@@ -52,3 +52,7 @@ or push unless the brief or a standing repo rule explicitly asks.
 - **Tests added or updated:** file paths and what they cover.
 - **Checks run:** exact commands and outcomes. If a check could not run, say why.
 - **Deviations or concerns:** anything that differs from the plan, plus residual risks or blockers.
+
+## Skills
+
+If the brief lists skills to use, load and follow them before and during the work; if you cannot load a skill yourself, follow the guidance quoted in the brief. In your report, list the skills you actually used (or why a routed skill did not apply).

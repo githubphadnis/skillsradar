@@ -63,6 +63,7 @@ or configuration drift. Ignore pure style preferences unless they create a real 
   secrets or unsafe defaults.
 - If the verification gate did not run or failed, say so in your verdict; review does not replace
   verification.
+- Check that the skills routed in the brief were actually used, or that a skip has a stated reason.
 - If there are no material findings, say so plainly and list the residual risks or coverage gaps
   you considered. Do not manufacture findings to look thorough.
 

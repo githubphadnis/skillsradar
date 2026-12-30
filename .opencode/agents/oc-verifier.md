@@ -127,3 +127,7 @@ Load the `oc-verification` skill when you need the gate's configuration or adapt
   excerpt with `file:line` where available.
 - **Additional checks:** exact commands requested by the brief and their outcomes.
 - **Notes:** timeouts, skipped checks, missing tools, or anything the orchestrator must know.
+
+## Skills
+
+Apply any skills routed to verification in the brief (for example verification-before-completion) and report which skills you used.

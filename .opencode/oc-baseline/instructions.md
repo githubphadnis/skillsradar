@@ -51,4 +51,5 @@ This project uses the OC Baseline workflow for OpenCode. These rules apply to ev
   browser/render.
 - If a skill turns out wrong for the situation, say so and continue without it; do not invent
   skill names.
+- Routing: the orchestrator selects the applicable skills from `.opencode/oc-baseline/skill-routing.md` (global install: `~/.config/opencode/oc-baseline/skill-routing.md`), names them in every subagent brief as `Skills to use:`, requires subagents to report the skills they used, and includes a `Skills:` line (routed vs used) in its final answer.
 - This bootstrap pattern is adapted from Superpowers (MIT, https://github.com/obra/superpowers).
