@@ -41,7 +41,8 @@ class SiteContractTests(unittest.TestCase):
         self.assertNotIn("@import", self.css)
         self.assertNotIn("http", self.css.replace("http-equiv", ""))
         urls = [u for u in re.findall(r"https?://[^\s\"'`]+", self.js)]
-        self.assertEqual({u for u in urls if not u.startswith("https://github.com/")}, set())
+        allowed = {"http://www.w3.org/2000/svg"}  # XML namespace identifier, not a network resource
+        self.assertEqual({u for u in urls if not u.startswith("https://github.com/") and u not in allowed}, set())
 
     def test_app_js_uses_relative_data_url_and_safe_links(self):
         self.assertIn('"data/radar.json"', self.js)
