@@ -121,7 +121,7 @@ function showNotice(message) {
 function updateCandidateCount(total, shown, page, pages) {
   const count = document.getElementById("candidate-count");
   if (!count) return;
-  let text = total + (total === 1 ? " candidate · " : " candidates · ") + shown + " shown";
+  let text = total + (total === 1 ? " skill · " : " skills · ") + shown + " shown";
   if (pages > 1) text += " · page " + page + " of " + pages;
   count.textContent = text;
 }
@@ -163,7 +163,7 @@ function renderCandidates(site) {
   updateCandidateCount(candidates.length, visible.length, paged.page, paged.pages);
   updatePagination(paged);
   if (visible.length === 0) {
-    list.appendChild(make("li", "empty-state", "No candidates match these filters."));
+    list.appendChild(make("li", "empty-state", "No skills match these filters."));
     return;
   }
   paged.items.forEach((cand, index) => {

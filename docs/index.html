@@ -10,22 +10,21 @@
   <script src="assets/app.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#candidates">Skip to candidates</a>
+  <a class="skip-link" href="#candidates">Skip to skills</a>
 
   <header class="site-header">
     <div class="topbar">
       <div class="wrap">
         <nav class="top" aria-label="Sections">
-          <a href="#candidates">Candidates</a>
+          <a href="#candidates">Skills</a>
           <a href="#how-we-score">How we score</a>
           <a href="#credits">Credits</a>
         </nav>
-        <span class="topmeta">Daily index · public GitHub signals</span>
       </div>
     </div>
     <div class="wrap masthead">
       <p class="kicker">Public ranking · refreshed daily</p>
-      <h1 class="masthead-title"><span class="h1-mark">Skills</span> <span class="h1-blue">Radar</span><span class="h1-accent" aria-hidden="true">.</span></h1>
+      <h1 class="masthead-title"><span class="h1-ink">Skills</span> <span class="h1-blue">Radar</span><span class="h1-accent" aria-hidden="true">.</span></h1>
       <p class="deck">Agent skills worth adopting — scored daily from GitHub</p>
       <div class="masthead-meta">
         <p id="last-generated" class="meta-line"></p>
@@ -38,21 +37,13 @@
   </div>
 
   <main id="main-content">
-    <section id="manifesto" class="manifesto" aria-labelledby="manifesto-heading">
-      <div class="wrap">
-        <h2 id="manifesto-heading">Built for developers</h2>
-        <p class="manifesto-body">This site is the result of having watched a gazillion videos and read hundreds (ok maybe tens) of articles about this or that skill which promises to solve all the problems (<del>world peace, famine &amp; hunger, ugly people, and I want to thank my plastic surgeon for helping me get this far in life and one day I hope to be able to make a difference</del> ... shit!! wrong agent window!! ...) and then not being able to find it when needed or not remembering the name. If someone else wrote bad shit and you decided to use it, don’t shoot me!</p>
-      </div>
-    </section>
-
     <section id="candidates" class="section" aria-labelledby="candidates-heading">
       <div class="wrap">
         <div class="section-head">
-          <h2 id="candidates-heading">Candidates</h2>
-          <p class="section-note">Ranked daily from public repository signals. Filters run in your browser.</p>
+          <h2 id="candidates-heading">Skills</h2>
         </div>
 
-        <div class="filters" role="search" aria-label="Filter candidates">
+        <div class="filters" role="search" aria-label="Filter skills">
           <div class="field field-search">
             <label for="search">Search</label>
             <input id="search" type="search" placeholder="Repo, description or topic" autocomplete="off">
@@ -82,17 +73,24 @@
         <p id="candidate-count" class="result-count" aria-live="polite"></p>
         <div class="ledger-head" aria-hidden="true">
           <span>Rank</span>
-          <span>Candidate</span>
+          <span>Skill</span>
           <span>Trend</span>
           <span>Score</span>
         </div>
-        <ol id="candidate-list" class="candidate-list" aria-label="Ranked candidates"></ol>
+        <ol id="candidate-list" class="candidate-list" aria-label="Ranked skills"></ol>
         <p class="trend-legend"><span class="trend-up" aria-hidden="true">↑</span> up · <span class="trend-flat" aria-hidden="true">→</span> flat · <span class="trend-down" aria-hidden="true">↓</span> down vs previous snapshot</p>
-        <nav id="pagination" class="pagination" aria-label="Candidate pages" hidden>
+        <nav id="pagination" class="pagination" aria-label="Skill pages" hidden>
           <button id="page-prev" type="button" aria-label="Previous page">Previous</button>
           <span id="page-info" class="page-info" aria-live="polite"></span>
           <button id="page-next" type="button" aria-label="Next page">Next</button>
         </nav>
+      </div>
+    </section>
+
+    <section id="manifesto" class="manifesto" aria-labelledby="manifesto-heading">
+      <div class="wrap">
+        <h2 id="manifesto-heading">Built for developers</h2>
+        <p class="manifesto-body">This site is the result of having watched a gazillion videos and read hundreds (ok maybe tens) of articles about this or that skill which promises to solve all the problems (<del>world peace, famine &amp; hunger, ugly people, and I want to thank my plastic surgeon for helping me get this far in life and one day I hope to be able to make a difference</del> ... shit!! wrong agent window!! ...) and then not being able to find it when needed or not remembering the name. If someone else wrote bad shit and you decided to use it, don’t shoot me!</p>
       </div>
     </section>
   </main>

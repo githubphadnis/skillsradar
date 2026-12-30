@@ -53,6 +53,16 @@ class SiteContractTests(unittest.TestCase):
         self.assertEqual(len(links), 1)
         hrefs = re.findall(r'href="([^"]+)"', links[0])
         self.assertEqual(hrefs, ["#candidates", "#how-we-score", "#credits"])
+        labels = [html_lib.unescape(t).strip() for t in re.findall(r">([^<]+)</a>", links[0])]
+        self.assertEqual(labels, ["Skills", "How we score", "Credits"])
+
+    def test_skills_heading_column_and_labels_renamed(self):
+        self.assertIn('id="candidates-heading">Skills</h2>', self.html)
+        self.assertIn("<span>Skill</span>", self.html)
+        self.assertIn('aria-label="Ranked skills"', self.html)
+        self.assertNotIn("Candidates", self.html)
+        self.assertNotIn("CANDIDATE", self.html)
+        self.assertIn('Skip to skills', self.html)
 
     def test_manifesto_copy_is_verbatim_with_del_markup(self):
         self.assertIn(">Built for developers<", self.html)
@@ -62,6 +72,32 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn(f"<del>{MANIFESTO_STRIKE.replace('&', '&amp;')}</del>", raw)
         plain = html_lib.unescape(re.sub(r"<[^>]+>", "", raw))
         self.assertEqual(plain, MANIFESTO_COPY)
+
+    def test_manifesto_sits_after_skills_list_and_before_footer_details(self):
+        indexes = [self.html.index(needle) for needle in (
+            'id="candidate-list"', 'id="pagination"', 'id="manifesto"',
+            "</main>", '<details id="how-we-score"', 'id="credits"')]
+        self.assertEqual(indexes, sorted(indexes))
+
+    def test_no_marker_highlights_or_yellow_backgrounds(self):
+        self.assertNotIn("<mark", self.html)
+        self.assertNotIn("h1-mark", self.html)
+        self.assertNotIn("h1-mark", self.css)
+        self.assertNotIn(".marker", self.css)
+        self.assertNotRegex(self.css, r"background[^;}]*(?:var\(--marker\)|#FFE44D|#ffe44d)")
+        self.assertNotRegex(self.css, r"\.manifesto h2\s*\{[^}]*background\s*:")
+        self.assertIn(".h1-ink { color: var(--text); }", self.css)
+        self.assertIn('<span class="h1-ink">Skills</span>', self.html)
+
+    def test_removed_topbar_meta_and_section_note_absent(self):
+        for removed in (
+            "Daily index", "DAILY INDEX", "topmeta",
+            "Ranked daily from public repository signals",
+            "Filters run in your browser", "section-note",
+        ):
+            self.assertNotIn(removed, self.html)
+        for removed in (".topmeta", ".section-note"):
+            self.assertNotIn(removed, self.css)
 
     def test_scoring_and_credits_are_collapsed_details_in_footer(self):
         footer = self.html[self.html.index("<footer"):]
@@ -142,7 +178,7 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn("PAGE_SIZE = 25", self.js)
         self.assertIn("function paginateCandidates(list, page)", self.js)
         self.assertIn("function updatePagination(result)", self.js)
-        self.assertIn('No candidates match these filters.', self.js)
+        self.assertIn('No skills match these filters.', self.js)
 
     def test_favicon_link_and_file(self):
         self.assertIn('<link rel="icon" type="image/svg+xml" href="favicon.svg">', self.html)

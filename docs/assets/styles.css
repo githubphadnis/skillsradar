@@ -1,4 +1,4 @@
-/* Skills Radar — Direction C (Broadside Index): paper ground, ink rules, marker highlights, mono metadata. */
+/* Skills Radar — Direction C (Broadside Index): paper ground, ink rules, blue/red accents, mono metadata. */
 :root {
   --bg: #F4F4EF;
   --surface: #FFFFFF;
@@ -80,12 +80,6 @@ nav.top a {
   text-decoration: none;
 }
 nav.top a:hover { color: var(--marker); }
-.topmeta {
-  font: 600 10.5px/1 var(--mono);
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--marker);
-}
 
 .masthead {
   padding-top: 34px;
@@ -104,7 +98,7 @@ nav.top a:hover { color: var(--marker); }
   letter-spacing: -.045em;
   color: var(--text);
 }
-.h1-mark { background: var(--marker); color: var(--dark); padding: 0 .05em; }
+.h1-ink { color: var(--text); }
 .h1-blue { color: var(--primary); }
 .h1-accent { color: var(--accent); }
 .deck {
@@ -133,18 +127,15 @@ nav.top a:hover { color: var(--marker); }
 .status-notice[hidden] { display: none; }
 
 .manifesto {
+  margin-top: 16px;
   background: var(--surface);
-  border-bottom: 2px solid var(--dark);
+  border-top: 2px solid var(--dark);
 }
 .manifesto .wrap { padding-top: 34px; padding-bottom: 34px; }
 .manifesto h2 {
-  width: fit-content;
-  max-width: 100%;
-  padding: 0 .04em;
   font: 900 clamp(34px, 6vw, 60px)/1.05 var(--display);
   letter-spacing: -.035em;
   color: var(--text);
-  background: linear-gradient(180deg, transparent 64%, var(--marker) 64%);
 }
 .manifesto-body {
   max-width: 860px;
@@ -173,11 +164,6 @@ nav.top a:hover { color: var(--marker); }
   font: 900 24px/1.05 var(--display);
   letter-spacing: -.03em;
   color: var(--text);
-}
-.section-note {
-  max-width: 560px;
-  font: 400 14px/1.45 var(--serif);
-  color: var(--muted);
 }
 
 .filters {
@@ -381,7 +367,6 @@ nav.top a:hover { color: var(--marker); }
 }
 
 .site-footer {
-  margin-top: 36px;
   border-top: 2px solid var(--dark);
   background: var(--bg);
 }
@@ -487,7 +472,6 @@ nav.top a:hover { color: var(--marker); }
   .wrap { padding: 0 16px; }
   .topbar .wrap { gap: 8px 14px; }
   nav.top { gap: 12px; }
-  .topmeta { display: none; }
   .masthead-title { font-size: 44px; }
   .deck { font-size: 17px; }
   .manifesto .wrap { padding-top: 26px; padding-bottom: 26px; }
