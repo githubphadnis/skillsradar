@@ -9,7 +9,7 @@ class WorkflowTests(unittest.TestCase):
         self.ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
 
     def test_radar_workflow_schedule_dispatch_and_permissions(self):
-        self.assertIn('cron: "0 6 * * 1"', self.radar)
+        self.assertIn('cron: "0 6 * * *"', self.radar)
         self.assertIn("workflow_dispatch", self.radar)
         self.assertIn("contents: write", self.radar)
         self.assertIn('python-version: "3.13"', self.radar)

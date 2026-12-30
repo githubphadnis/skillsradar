@@ -1,6 +1,6 @@
 # Skills Radar
 
-Public radar of agent skills worth adopting — ranked weekly from GitHub.
+Public radar of agent skills worth adopting — ranked daily from GitHub.
 
 Design doc: [docs/superpowers/specs/2026-12-30-skills-radar-design.md](docs/superpowers/specs/2026-12-30-skills-radar-design.md)
 
@@ -21,14 +21,14 @@ tools/build_usage.py     Private scorecard -> docs/data/usage.json
 tools/registry.json      Stripped public copy of the private framework registry
 tools/PROVENANCE.md      Source commit and sha256 of the vendored radar
 tests/                   unittest suite
-.github/workflows/       ci.yml (tests) and radar.yml (weekly refresh)
+.github/workflows/       ci.yml (tests) and radar.yml (daily refresh)
 CREDITS.md               Third-party owners, repos and licences
 ```
 
-## How the weekly refresh works
+## How the daily refresh works
 
 `.github/workflows/radar.yml` runs `tools/radar.py --json --write` on a cron schedule
-(Monday 06:00 UTC) and on `workflow_dispatch`. `tools/build_site_data.py` then regenerates
+(daily 06:00 UTC) and on `workflow_dispatch`. `tools/build_site_data.py` then regenerates
 `docs/data/radar.json` and a dated snapshot in `docs/data/history/`. Publishing is clean-run
 only: if the radar run exits non-zero or returns a malformed payload, the build and commit steps
 never run and the previous good data stays live. Non-fatal issues collected during a build are
