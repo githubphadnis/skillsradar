@@ -311,7 +311,12 @@ function wirePagination() {
 }
 
 function openTargetDetails() {
-  const id = decodeURIComponent(location.hash.slice(1));
+  let id = "";
+  try {
+    id = decodeURIComponent(location.hash.slice(1));
+  } catch {
+    return; // malformed percent-encoding in the hash: ignore it
+  }
   const target = id ? document.getElementById(id) : null;
   if (target && target.tagName === "DETAILS") target.open = true;
 }
@@ -338,7 +343,10 @@ async function init() {
       renderStatic(site);
       renderCandidates(site);
     })
-    .catch(() => showNotice(DATA_UNAVAILABLE_MESSAGE));
+    .catch(() => {
+      if (generated) generated.textContent = "Data unavailable";
+      showNotice(DATA_UNAVAILABLE_MESSAGE);
+    });
 }
 
 document.addEventListener("DOMContentLoaded", init);

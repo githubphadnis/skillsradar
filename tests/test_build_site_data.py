@@ -62,9 +62,28 @@ class BuildSiteDataTests(unittest.TestCase):
     def test_no_history_gives_flat(self):
         self.assertEqual(self.trend(None), "flat")
         self.assertEqual(self.trend([]), "flat")
+        # future-dated snapshot differs and would be down if used, but must be ignored
         site = bsd.build_site_data(payload(generated="2026-12-30", candidates=[cand()]),
-                                   history=[snapshot("2026-12-20", [prev()])])
+                                   history=[snapshot("2026-12-31", [prev(score=120, rank=5, stars=10)])])
         self.assertEqual([c["trend"] for c in site["candidates"]], ["flat"])
+
+    def test_future_snapshot_is_ignored(self):
+        history = [snapshot("2026-12-29", [prev(stars=50)]),
+                   snapshot("2026-12-31", [prev(score=120)])]
+        self.assertEqual(self.trend(history), "up")
+
+    def test_zero_or_non_int_stars_not_voted(self):
+        self.assertEqual(self.trend([snapshot("2026-12-29", [prev(stars=0)])]), "flat")
+        self.assertEqual(self.trend([snapshot("2026-12-29", [prev(stars="x")])]), "flat")
+        zero = bsd.build_site_data(payload(candidates=[cand(stars=0)]),
+                                   history=[snapshot("2026-12-29", [prev(stars=100)])])
+        self.assertEqual(zero["candidates"][0]["trend"], "flat")
+
+    def test_rank_worsening_alone_is_down(self):
+        cur = {"rank": 5, "full_name": "x/y", "repo_url": "https://github.com/x/y",
+               "score": 99, "stars": 60, "trend": "flat"}
+        bsd.compute_trends([cur], [snapshot("2026-12-29", [prev(rank=3)])], "2026-12-30")
+        self.assertEqual(cur["trend"], "down")
 
     def test_rank_improvement_alone_is_up(self):
         self.assertEqual(self.trend([snapshot("2026-12-29", [prev(rank=5)])]), "up")
@@ -148,6 +167,25 @@ class BuildSiteDataTests(unittest.TestCase):
             pfile.write_text(json.dumps(payload()), encoding="utf-8")
             self.assertEqual(bsd.main(["--radar", str(pfile), "--out", str(out), "--history-dir", str(hist)]), 0)
             self.assertEqual(json.loads(out.read_text(encoding="utf-8"))["candidates"][0]["trend"], "flat")
+
+    def test_write_outputs_writes_history_before_radar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            calls = []
+            original = radar.write_atomic
+            def fake(path, content):
+                calls.append(Path(path).name)
+                if Path(path).name == "2026-12-30.json":
+                    raise OSError("disk full")
+                original(path, content)
+            radar.write_atomic = fake
+            try:
+                with self.assertRaises(OSError):
+                    bsd.write_outputs({"generated": "2026-12-30"}, t / "radar.json", t / "history")
+            finally:
+                radar.write_atomic = original
+            self.assertFalse((t / "radar.json").exists())
+            self.assertEqual(calls, ["2026-12-30.json"])
 
     def test_scripts_run_directly_from_repo_root(self):
         root = Path(__file__).resolve().parents[1]

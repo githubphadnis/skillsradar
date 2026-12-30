@@ -139,7 +139,7 @@ def _latest_snapshot(history: list[dict] | None, generated: str) -> dict | None:
     snapshots = [
         s for s in (history or [])
         if isinstance(s, dict) and _valid_date(s.get("generated"))
-        and s.get("generated") != generated and isinstance(s.get("candidates"), list)
+        and s.get("generated") < generated and isinstance(s.get("candidates"), list)
     ]
     if not snapshots:
         return None
@@ -249,8 +249,9 @@ def _ranked(raw_items: list) -> list[dict]:
 
 def write_outputs(site: dict, out_path: Path, history_dir: Path) -> None:
     content = json.dumps(site, indent=2, ensure_ascii=False) + "\n"
-    radar.write_atomic(Path(out_path), content)
+    # history first: a failed history write must not publish live data missing its day
     radar.write_atomic(Path(history_dir) / f"{site['generated']}.json", content)
+    radar.write_atomic(Path(out_path), content)
 
 
 def build_parser() -> argparse.ArgumentParser:

@@ -97,9 +97,8 @@ class SiteContractTests(unittest.TestCase):
         self.assertIsNone(re.search(r'(?:src|href)="https?://', self.html))
         self.assertNotIn("@import", self.css)
         self.assertNotIn("http", self.css.replace("http-equiv", ""))
-        urls = [u for u in re.findall(r"https?://[^\s\"'`]+", self.js)]
-        allowed = {"http://www.w3.org/2000/svg"}  # XML namespace identifier, not a network resource
-        self.assertEqual({u for u in urls if not u.startswith("https://github.com/") and u not in allowed}, set())
+        urls = re.findall(r"https?://[^\s\"'`]+", self.js)
+        self.assertEqual({u for u in urls if not u.startswith("https://github.com/")}, set())
 
     def test_app_js_uses_relative_data_url_and_safe_links(self):
         self.assertIn('"data/radar.json"', self.js)
@@ -114,6 +113,16 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn("last-generated", self.js)
         self.assertIn("if (!site || !Array.isArray(site.candidates))", self.js)
         self.assertNotIn("site.adopted", self.js)
+
+    def test_hash_decode_guarded_and_fetch_failure_clears_loading_state(self):
+        fn = self.js[self.js.index("function openTargetDetails()"):]
+        fn = fn[:fn.index("\n}")]
+        self.assertIn("try {", fn)
+        self.assertLess(fn.index("try {"), fn.index("decodeURIComponent(location.hash"))
+        self.assertIn("} catch {", fn)
+        catch = self.js[self.js.index(".catch("):]
+        self.assertIn('generated.textContent = "Data unavailable"', catch)
+        self.assertIn("showNotice(DATA_UNAVAILABLE_MESSAGE)", catch)
 
     def test_content_sections_present(self):
         for text in ("Skills Radar", "Built for developers", "How we score", "Credits",
