@@ -45,3 +45,7 @@ class RadarVendorTests(unittest.TestCase):
         for forbidden in ("installed_path", "notes", "metrics", "adopted_skills", "excluded_skills", "C:\\\\"):
             self.assertNotIn(forbidden, raw)
         self.assertEqual(radar.load_registry(ROOT / "tools/registry.json")["entries"][0]["id"], "superpowers")
+
+    def test_gitattributes_keeps_radar_bytes_exact(self):
+        attrs = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+        self.assertIn("tools/radar.py -text", attrs)
