@@ -16,15 +16,15 @@ The orchestrator reads this table at task start, picks the smallest set of skill
 - Writing or editing a skill: `writing-skills`
 
 ## Domain (by task type)
-- User-facing UI (page, component, layout, form, styles, copy): `impeccable` (primary), `oil-ui` for direction/screenshot review, `unslop` for cleanup, `frontend-ui-engineering`, `accessibility-engineering`; verify the rendered result in a real browser (`ce-test-browser` when the `agent-browser` CLI is installed; otherwise the in-app browser or screenshot tools)
+- User-facing UI (page, component, layout, form, styles, copy): `impeccable` (primary), `oil-ui` for direction/screenshot review, `unslop` for cleanup, `frontend-ui-engineering`, `accessibility-engineering`; verify the rendered result in a real browser (`ce-test-browser` when the agent-browser CLI is installed; otherwise the in-app browser or screenshot tools)
 - New or changed API, module boundary or data contract: `api-and-interface-design`; record the design decision: `documentation-and-adrs`
 - Deprecating, migrating, schema changes, expand/contract: `deprecation-and-migration`
-- Untrusted input, auth, sessions, secrets, payments, third-party services: `security-and-hardening` (a full audit can use the optional candidate `cloudflare-security-audit`)
+- Untrusted input, auth, sessions, secrets, payments, third-party services: `security-and-hardening` (a full audit can use the optional candidate cloudflare-security-audit once adopted — not installed yet)
 - New production-facing behaviour, or diagnosing production issues: `observability-and-instrumentation`
 - Shipping to production / release checklist: `shipping-and-launch`; CI, build or deployment pipelines: `ci-cd-and-automation`
 - Performance work: `performance-optimization`
 - Module structure, codebase architecture, domain vocabulary: `codebase-design`, `improve-codebase-architecture` (manual-only), `domain-modeling`
-- Planning document review: `ce-plan`, `ce-doc-review`
+- Planning document review: `ce-plan`
 
 ## Rules
 - Route the smallest set that actually applies; do not list skills that do not fit.
