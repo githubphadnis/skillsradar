@@ -33,6 +33,9 @@ CREDITS.md               Third-party owners, repos and licences
 only: if the radar run exits non-zero or returns a malformed payload, the build and commit steps
 never run and the previous good data stays live. Non-fatal issues collected during a build are
 written to the `warnings` array in `docs/data/radar.json` and shown in the page's notice bar.
+The refresh also fetches star counts for active registry packs via `tools/fetch_stars.py`
+(passed to the build with `--stars`), so adopted-pack trend lines have data even when a pack repo
+never appears in search results.
 
 ## Vendored radar
 

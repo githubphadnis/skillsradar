@@ -29,6 +29,11 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("continue-on-error", self.radar)
         self.assertNotIn("|| true", self.radar)
 
+    def test_radar_workflow_fetches_adopted_stars_before_build(self):
+        self.assertIn("tools/fetch_stars.py", self.radar)
+        self.assertLess(self.radar.index("tools/fetch_stars.py"), self.radar.index("tools/build_site_data.py"))
+        self.assertIn("--stars", self.radar)
+
     def test_radar_workflow_commits_only_when_data_changed(self):
         self.assertIn("git diff --cached --quiet", self.radar)
         self.assertIn("git add docs/data", self.radar)

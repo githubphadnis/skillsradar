@@ -111,6 +111,25 @@ class BuildSiteDataTests(unittest.TestCase):
             self.assertEqual(bsd.main(argv), 1)
             self.assertEqual(out.read_bytes(), before)
 
+    def test_stars_override_records_pack_absent_from_search(self):
+        site = bsd.build_site_data(payload(in_registry=[], candidates=[cand()]), REGISTRY,
+                                   history=[], usage=None, stars={"superpowers": 1234})
+        stars = site["trends"]["superpowers"]["stars"]
+        self.assertEqual((stars["current"], stars["count"], stars["state"]), (1234, 1, "collecting"))
+
+    def test_stars_carry_forward_via_history(self):
+        day1 = bsd.build_site_data(payload(generated="2026-12-30", in_registry=[], candidates=[cand()]),
+                                   REGISTRY, history=[], usage=None, stars={"superpowers": 100})
+        day2 = bsd.build_site_data(payload(generated="2026-12-31", in_registry=[], candidates=[cand()]),
+                                   REGISTRY, history=[day1], usage=None, stars={"superpowers": 150})
+        s = day2["trends"]["superpowers"]["stars"]
+        self.assertEqual((s["count"], s["state"]), (2, "ready"))
+        self.assertEqual([pt["value"] for pt in s["points"]], [100, 150])
+        no_stars = bsd.build_site_data(payload(generated="2026-12-31", in_registry=[], candidates=[cand()]),
+                                       REGISTRY, history=[day1], usage=None, stars=None)
+        s2 = no_stars["trends"]["superpowers"]["stars"]
+        self.assertEqual((s2["count"], [pt["value"] for pt in s2["points"]]), (1, [100]))
+
     def test_scripts_run_directly_from_repo_root(self):
         root = Path(__file__).resolve().parents[1]
         for script in ("tools/build_site_data.py", "tools/build_usage.py"):

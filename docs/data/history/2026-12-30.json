@@ -1532,10 +1532,15 @@
     },
     "compound-engineering": {
       "stars": {
-        "points": [],
-        "count": 0,
+        "points": [
+          {
+            "label": "2026-12-30",
+            "value": 26585
+          }
+        ],
+        "count": 1,
         "state": "collecting",
-        "current": null
+        "current": 26585
       },
       "clean_runs": {
         "points": [],
@@ -1549,12 +1554,12 @@
         "points": [
           {
             "label": "2026-12-30",
-            "value": 127515
+            "value": 127516
           }
         ],
         "count": 1,
         "state": "collecting",
-        "current": 127515
+        "current": 127516
       },
       "clean_runs": {
         "points": [],
@@ -1568,12 +1573,12 @@
         "points": [
           {
             "label": "2026-12-30",
-            "value": 361724
+            "value": 361728
           }
         ],
         "count": 1,
         "state": "collecting",
-        "current": 361724
+        "current": 361728
       },
       "clean_runs": {
         "points": [],

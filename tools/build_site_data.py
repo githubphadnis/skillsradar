@@ -186,7 +186,8 @@ def _series(points: list[dict]) -> dict:
 
 
 def build_trends(adopted: list[dict], snapshots: list[dict], usage: dict | None,
-                 warnings: list[str]) -> dict:
+                 warnings: list[str], stars: dict | None = None,
+                 generated: str | None = None) -> dict:
     if usage is not None:
         problem = _usage_problem(usage)
         if problem:
@@ -212,9 +213,13 @@ def build_trends(adopted: list[dict], snapshots: list[dict], usage: dict | None,
                     continue
                 if not wanted or radar.normalize_repo_url(entry.get("repo_url")) != wanted:
                     continue
-                stars = entry.get("stars")
-                own = stars if _is_int(stars) else None
+                entry_stars = entry.get("stars")
+                own = entry_stars if _is_int(entry_stars) else None
                 break
+            if isinstance(stars, dict) and generated is not None and snapshot["generated"] == generated:
+                fetched = stars.get(pack_id)
+                if _is_int(fetched) and fetched >= 0:
+                    own = fetched
             # A full site snapshot carries its earlier points in 'trends'; keep them, then
             # overlay the point computed from the snapshot's own registry/candidate rows.
             stored = _stored_star_points(snapshot, pack_id)
@@ -274,7 +279,8 @@ def load_history(history_dir: Path, warnings: list[str] | None = None) -> list[d
 
 
 def build_site_data(payload: dict, registry: dict, thresholds: dict | None = None,
-                    usage: dict | None = None, history: list[dict] | None = None) -> dict:
+                    usage: dict | None = None, history: list[dict] | None = None,
+                    stars: dict | None = None) -> dict:
     payload = validate_payload(payload)
     if thresholds is None:
         thresholds = dict(DEFAULT_THRESHOLDS)
@@ -288,7 +294,8 @@ def build_site_data(payload: dict, registry: dict, thresholds: dict | None = Non
 
     current = {"generated": payload["generated"], "in_registry": in_registry, "candidates": candidates}
     snapshots = list(history or []) + [current]
-    trends = build_trends(adopted, snapshots, usage, warnings)
+    trends = build_trends(adopted, snapshots, usage, warnings, stars=stars,
+                          generated=payload["generated"])
 
     return {
         "schema_version": SCHEMA_VERSION,
@@ -317,6 +324,18 @@ def write_outputs(site: dict, out_path: Path, history_dir: Path) -> None:
     radar.write_atomic(Path(history_dir) / f"{site['generated']}.json", content)
 
 
+def _stars_problem(data: object) -> str | None:
+    if not isinstance(data, dict):
+        return "stars file must be a JSON object"
+    stars = data.get("stars")
+    if not isinstance(stars, dict):
+        return "stars 'stars' must be an object"
+    for pack_id, count in stars.items():
+        if not isinstance(pack_id, str) or not pack_id or not _is_int(count) or count < 0:
+            return "stars must map pack ids to non-negative integers"
+    return None
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Build the public Skills Radar site dataset.")
     parser.add_argument("--radar", required=True, type=Path, help="radar --json output payload")
@@ -324,6 +343,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--out", default=Path("docs/data/radar.json"), type=Path)
     parser.add_argument("--history-dir", default=Path("docs/data/history"), type=Path)
     parser.add_argument("--usage", default=Path("docs/data/usage.json"), type=Path)
+    parser.add_argument("--stars", default=None, type=Path, help="fetch_stars.py output JSON")
     parser.add_argument("--min-stars", type=int, default=DEFAULT_THRESHOLDS["min_stars"])
     parser.add_argument("--since-days", type=int, default=DEFAULT_THRESHOLDS["since_days"])
     parser.add_argument("--limit", type=int, default=DEFAULT_THRESHOLDS["limit"])
@@ -349,6 +369,19 @@ def main(argv: list[str] | None = None) -> int:
             except BuildError as exc:
                 extra_warnings.append(f"usage.json ignored: {exc}")
 
+        stars = None
+        if args.stars is not None and args.stars.exists():
+            try:
+                loaded_stars = load_json(args.stars)
+            except BuildError as exc:
+                extra_warnings.append(f"stars.json ignored: {exc}")
+            else:
+                problem = _stars_problem(loaded_stars)
+                if problem:
+                    extra_warnings.append(f"stars.json ignored: {problem}")
+                else:
+                    stars = loaded_stars["stars"]
+
         history = load_history(args.history_dir, extra_warnings)
         history = [s for s in history if s["generated"] != payload["generated"]]
 
@@ -360,7 +393,8 @@ def main(argv: list[str] | None = None) -> int:
             "sources": args.sources,
             "watch": not args.no_watch,
         }
-        site = build_site_data(payload, registry, thresholds, usage=usage, history=history)
+        site = build_site_data(payload, registry, thresholds, usage=usage, history=history,
+                               stars=stars)
         site["warnings"].extend(extra_warnings)
         write_outputs(site, args.out, args.history_dir)
     except (BuildError, OSError) as exc:
