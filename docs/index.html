@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Skills Radar — agent skills worth adopting</title>
+  <link rel="stylesheet" href="assets/styles.css">
+  <script src="assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#candidates">Skip to candidates</a>
+
+  <header class="site-header">
+    <h1>Skills Radar</h1>
+    <p class="tagline">Agent skills worth adopting — scored weekly from GitHub</p>
+    <p id="last-generated" class="meta-line"></p>
+    <p id="thresholds-line" class="meta-line"></p>
+    <nav class="section-nav" aria-label="Sections">
+      <a href="#candidates">Candidates</a>
+      <a href="#adopted">Adopted</a>
+      <a href="#trends">Trending</a>
+      <a href="#how-we-score">How we score</a>
+      <a href="#how-to-adopt">How to adopt</a>
+      <a href="#credits">Credits</a>
+    </nav>
+  </header>
+
+  <div id="status-notice" class="status-notice" role="status" hidden></div>
+
+  <main>
+    <section id="candidates" class="section" aria-labelledby="candidates-heading">
+      <div class="section-head">
+        <h2 id="candidates-heading">Candidates</h2>
+        <p class="section-note">Ranked weekly from public repository signals. Filters run in your browser.</p>
+      </div>
+
+      <div class="filters" role="search" aria-label="Filter candidates">
+        <div class="field field-wide">
+          <label for="search">Search</label>
+          <input id="search" type="search" placeholder="Repo, description or topic" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="filter-licence">Licence</label>
+          <select id="filter-licence">
+            <option value="">Any licence</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sort">Sort by</label>
+          <select id="sort">
+            <option value="score">Score</option>
+            <option value="stars">Stars</option>
+            <option value="pushed">Recently pushed</option>
+          </select>
+        </div>
+        <div class="field field-check">
+          <label for="filter-opencode"><input id="filter-opencode" type="checkbox"> OpenCode-mentioned only</label>
+        </div>
+        <div class="field field-check">
+          <label for="filter-hide-flagged"><input id="filter-hide-flagged" type="checkbox"> Hide flagged</label>
+        </div>
+      </div>
+
+      <ol id="candidate-list" class="candidate-list"></ol>
+    </section>
+
+    <section id="adopted" class="section" aria-labelledby="adopted-heading">
+      <div class="section-head">
+        <h2 id="adopted-heading">Adopted packs</h2>
+        <p class="section-note">Packs currently in the registry. See <a href="#how-to-adopt">how to adopt</a> the next one.</p>
+      </div>
+      <div id="adopted-strip" class="adopted-strip"></div>
+    </section>
+
+    <section id="trends" class="section" aria-labelledby="trends-heading">
+      <div class="section-head">
+        <h2 id="trends-heading">Trending (adopted packs)</h2>
+        <p class="legend">green = GitHub stars (public usage) · blue = clean scorecard runs (internal usage)</p>
+      </div>
+      <div id="trends-list" class="trends-list"></div>
+    </section>
+
+    <section id="how-we-score" class="section" aria-labelledby="score-heading">
+      <div class="section-head">
+        <h2 id="score-heading">How we score</h2>
+        <p class="section-note">A transparent additive score from public GitHub metadata. No hidden weights.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table class="score-table">
+          <caption>Scoring rules used by the weekly radar</caption>
+          <thead>
+            <tr>
+              <th scope="col">Signal</th>
+              <th scope="col">Points</th>
+              <th scope="col">Rule</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Licence</th>
+              <td>+30 / +5 / 0</td>
+              <td>Permissive allowlist +30; weak copyleft +5; other or unknown 0, flagged for review.</td>
+            </tr>
+            <tr>
+              <th scope="row">Activity</th>
+              <td>+20 / +15 / +10 / +5</td>
+              <td>Pushed ≤14 days +20, ≤30 days +15, ≤60 days +10, within the source window +5. Older pushes are flagged stale.</td>
+            </tr>
+            <tr>
+              <th scope="row">Skill terms</th>
+              <td>+10</td>
+              <td>“skill” or “skills” appears in the name, description or topics.</td>
+            </tr>
+            <tr>
+              <th scope="row">SKILL.md enrich</th>
+              <td>+15 / −10</td>
+              <td>At least one SKILL.md found +15; checked and none found −10.</td>
+            </tr>
+            <tr>
+              <th scope="row">OpenCode mention</th>
+              <td>+15 / +5</td>
+              <td>Mentions OpenCode +15; otherwise +5, flagging Claude-only repos.</td>
+            </tr>
+            <tr>
+              <th scope="row">Stars</th>
+              <td>+10 / +7 / +4</td>
+              <td>≥1000 stars +10, ≥200 +7, ≥50 +4.</td>
+            </tr>
+            <tr>
+              <th scope="row">Stack-agnostic</th>
+              <td>+10</td>
+              <td>No framework-specific tokens (React, Tailwind, Next.js, Vue, Django, Rails, Swift, Flutter, Android, iOS).</td>
+            </tr>
+            <tr>
+              <th scope="row">Registry overlap</th>
+              <td>−10 each</td>
+              <td>Each already-registered or adopted pack the candidate overlaps.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Queries this run covers</h3>
+      <ul id="query-list" class="plain-list"></ul>
+
+      <h3>Honest limits</h3>
+      <ul class="limits-list">
+        <li>The score is a triage signal from public repository metadata — not a security audit or a runtime quality guarantee.</li>
+        <li>Stars and push dates are point-in-time snapshots; trends stay at “collecting” until at least two snapshots exist.</li>
+        <li>Internal usage (clean scorecard runs) is self-reported from exported scorecard results, not observed by the radar.</li>
+        <li>Adoption is manual. The radar never installs, runs or endorses third-party code.</li>
+        <li>Missing fields are tolerated and shown as unknown or 0 rather than guessed.</li>
+      </ul>
+    </section>
+
+    <section id="how-to-adopt" class="section" aria-labelledby="adopt-heading">
+      <div class="section-head">
+        <h2 id="adopt-heading">How to adopt</h2>
+        <p class="section-note">From radar hit to registry entry in four manual steps.</p>
+      </div>
+      <ol class="steps">
+        <li><strong>Find a candidate</strong> — filter the ranked list and read the reasons behind its score.</li>
+        <li><strong>Manual checklist</strong> — inspect the repo, licence, SKILL.md and scripts before trusting it.</li>
+        <li><strong>Trial with a scorecard</strong> — run it on a real task and record clean runs with the scorecard.</li>
+        <li><strong>Keep or retire</strong> — add the pack to the registry if it passes; remove it if it does not.</li>
+      </ol>
+      <p class="callout">Adoption is manual: Skills Radar is not auto-install and not a marketplace.</p>
+    </section>
+
+    <section id="credits" class="section" aria-labelledby="credits-heading">
+      <div class="section-head">
+        <h2 id="credits-heading">Credits</h2>
+        <p class="section-note">Skills Radar is built on open-source work by others. Full upstream links and licences are in <code>CREDITS.md</code>.</p>
+      </div>
+      <ul class="credits-list">
+        <li><strong>superpowers</strong> — Jesse Vincent (obra) · MIT</li>
+        <li><strong>compound-engineering</strong> — Every Inc. · MIT</li>
+        <li><strong>addyosmani-agent-skills</strong> — Addy Osmani · MIT</li>
+        <li><strong>mattpocock-skills</strong> — Matt Pocock · MIT</li>
+        <li><strong>impeccable</strong> — pbakaus · Apache-2.0</li>
+        <li><strong>unslop</strong> — heydamir · CC-BY-4.0</li>
+        <li><strong>oil-ui</strong> — oil-oil · MIT</li>
+        <li><strong>ponytail</strong> — DietrichGebert · MIT</li>
+      </ul>
+      <p>Skills Radar claims no ownership over third-party content; upstream licence notices are preserved.</p>
+      <p>Built with the OC Baseline framework (private repository).</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Skills Radar · MIT · data generated weekly from public GitHub signals</p>
+  </footer>
+</body>
+</html>
