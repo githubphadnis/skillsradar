@@ -6,31 +6,80 @@ Design doc: [docs/superpowers/specs/2026-12-30-skills-radar-design.md](docs/supe
 
 ## Live site
 
-TBD — GitHub Pages URL once enabled.
+https://githubphadnis.github.io/skillsradar/
 
 ## Repo layout
 
-TBD — `docs/`, `tools/`, `tests/`, `.github/workflows/`.
+```
+docs/                    Published site (GitHub Pages serves this folder)
+docs/data/radar.json     Generated site data (never hand-edit)
+docs/data/history/       One generated snapshot per refresh day (never hand-edit)
+docs/data/usage.json     Sanitized internal usage counts (optional; empty file is valid)
+tools/radar.py           Vendored radar — do not edit, see tools/PROVENANCE.md
+tools/build_site_data.py Radar output + registry + usage -> docs/data/radar.json + history
+tools/build_usage.py     Private scorecard -> docs/data/usage.json
+tools/registry.json      Stripped public copy of the private framework registry
+tools/PROVENANCE.md      Source commit and sha256 of the vendored radar
+tests/                   unittest suite
+.github/workflows/       ci.yml (tests) and radar.yml (weekly refresh)
+CREDITS.md               Third-party owners, repos and licences
+```
 
 ## How the weekly refresh works
 
-TBD — scheduled GitHub Action runs the radar and commits updated data.
+`.github/workflows/radar.yml` runs `tools/radar.py --json --write` on a cron schedule
+(Monday 06:00 UTC) and on `workflow_dispatch`. `tools/build_site_data.py` then regenerates
+`docs/data/radar.json` and a dated snapshot in `docs/data/history/`. Publishing is clean-run
+only: if the radar run exits non-zero or returns a malformed payload, the build and commit steps
+never run and the previous good data stays live. Non-fatal issues collected during a build are
+written to the `warnings` array in `docs/data/radar.json` and shown in the page's notice bar.
+
+## Vendored radar
+
+`tools/radar.py` is copied verbatim from the private `oc_baseline_setup` repository at commit
+`b2544c87ffbab2e8c0145e0d0e7478cdd2b79a0b` (`frameworks/radar.py`). To update it, re-copy the file
+from `oc_baseline_setup/frameworks/radar.py`, update the commit and sha256 in
+`tools/PROVENANCE.md`, and commit. Never edit scoring in `tools/radar.py` here; ranking must stay
+identical to the source.
 
 ## Updating the public registry copy
 
-TBD — how to edit `tools/registry.json` (stripped public entries only).
+`tools/registry.json` holds all 11 entries from the private framework registry — `active`,
+`trial`, `candidate` and `tooling` — each stripped to `id`, `status`, `repo` and `evaluated_sha`.
+Update it manually: copy those four fields for every registry entry from the private framework
+registry, commit the change, and let the next refresh (or a local `build_site_data.py` run)
+rebuild the site data. The public page shows only `active` packs; the other entries are kept so
+overlap/watch checks still see the full registry.
 
 ## Refreshing usage data
 
-TBD — how `docs/data/usage.json` is produced from scorecard runs.
+Usage trends come from internal scorecard runs. From the repo root:
+
+```
+python tools/build_usage.py --scorecard <private scorecard.jsonl> --registry <private registry.json> --packs tools/registry.json --out docs/data/usage.json
+```
+
+Commit `docs/data/usage.json`. An empty file (the committed default) is valid and simply leaves
+trends in the `collecting` state.
 
 ## Enabling GitHub Pages
 
-TBD — Pages serves `docs/` from `main`.
+Run once after the repo is pushed (agent step):
+
+```
+gh api -X POST repos/githubphadnis/skillsradar/pages -f "source[branch]=main" -f "source[path]=/docs"
+```
+
+If that call is refused or Pages already exists, use the fallback in the repository UI:
+Settings → Pages → Source "Deploy from a branch" → branch `main`, folder `/docs` → Save.
 
 ## Local preview
 
-TBD — serve `docs/` locally with Python's `http.server`.
+```
+python -m http.server -d docs 8000
+```
+
+Open http://localhost:8000/.
 
 ## Licence
 

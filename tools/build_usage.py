@@ -8,6 +8,11 @@ import json
 import sys
 from pathlib import Path
 
+# Runnable as `python tools/build_usage.py` from the repo root.
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
 from tools import radar
 
 CLEAN_OUTCOME = "accepted"

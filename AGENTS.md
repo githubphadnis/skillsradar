@@ -27,8 +27,18 @@
 
 <!-- Fill these in as the project takes shape. Keep them short and actionable. -->
 
-- **Stack and versions:**
-- **Build / typecheck / lint / test commands:**
-- **Key directories and architecture boundaries:**
-- **Coding conventions and generated files:**
-- **Definition of done / extra release checks:**
+- **Stack and versions:** Python 3.13 standard library only; static site in plain HTML/CSS/JS
+  (no build step, no framework, no runtime dependencies).
+- **Build / typecheck / lint / test commands:** `python -m unittest discover -s tests -v`;
+  verification gate `python %USERPROFILE%\.config\opencode\oc-baseline\verify.py --json` from the
+  repo root.
+- **Key directories and architecture boundaries:** `docs/` is the published GitHub Pages site;
+  `docs/data/` is generated data served by the page; `tools/radar.py` is vendored from the
+  private framework and must not be edited (re-copy per `tools/PROVENANCE.md`);
+  `tools/build_site_data.py` turns radar output into site data; `tools/registry.json` is the
+  stripped public registry copy; `tests/` holds the unittest suite.
+- **Coding conventions and generated files:** never hand-edit `docs/data/radar.json` or
+  `docs/data/history/` — regenerate them with `tools/radar.py` +
+  `tools/build_site_data.py`; `docs/data/usage.json` comes from `tools/build_usage.py`.
+- **Definition of done / extra release checks:** tests and the verification gate pass; the site
+  is checked against the real `docs/data/radar.json` (no console errors, filters/search work).

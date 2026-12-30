@@ -1,4 +1,4 @@
-import json, tempfile, unittest
+import json, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from tools import build_site_data as bsd, radar
 
@@ -110,3 +110,9 @@ class BuildSiteDataTests(unittest.TestCase):
             pfile.write_text("not json", encoding="utf-8")
             self.assertEqual(bsd.main(argv), 1)
             self.assertEqual(out.read_bytes(), before)
+
+    def test_scripts_run_directly_from_repo_root(self):
+        root = Path(__file__).resolve().parents[1]
+        for script in ("tools/build_site_data.py", "tools/build_usage.py"):
+            proc = subprocess.run([sys.executable, script, "--help"], cwd=root, capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, script + ": " + proc.stderr)
