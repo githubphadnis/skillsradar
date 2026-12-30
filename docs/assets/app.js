@@ -354,7 +354,7 @@ function renderTrends(site) {
     const title = make("h3", "trend-title");
     title.appendChild(repoRef(entry.repo, entry.id || "unknown pack"));
     card.appendChild(title);
-    card.appendChild(make("p", "trend-caption", "Weekly trend of stars and clean scorecard runs."));
+    card.appendChild(make("p", "trend-caption", "Stars (public, daily) and clean scorecard runs (internal, weekly)."));
     const series = make("div", "trend-series");
     const packTrends = trends[entry.id] && typeof trends[entry.id] === "object" ? trends[entry.id] : {};
     TREND_METRICS.forEach((metric) => {
