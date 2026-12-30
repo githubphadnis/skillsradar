@@ -39,6 +39,6 @@
   stripped public registry copy; `tests/` holds the unittest suite.
 - **Coding conventions and generated files:** never hand-edit `docs/data/radar.json` or
   `docs/data/history/` — regenerate them with `tools/radar.py` +
-  `tools/build_site_data.py`; `docs/data/usage.json` comes from `tools/build_usage.py`.
+  `tools/build_site_data.py`.
 - **Definition of done / extra release checks:** tests and the verification gate pass; the site
   is checked against the real `docs/data/radar.json` (no console errors, filters/search work).

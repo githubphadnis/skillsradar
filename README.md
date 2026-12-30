@@ -14,10 +14,8 @@ https://githubphadnis.github.io/skillsradar/
 docs/                    Published site (GitHub Pages serves this folder)
 docs/data/radar.json     Generated site data (never hand-edit)
 docs/data/history/       One generated snapshot per refresh day (never hand-edit)
-docs/data/usage.json     Sanitized internal usage counts (optional; empty file is valid)
 tools/radar.py           Vendored radar — do not edit, see tools/PROVENANCE.md
-tools/build_site_data.py Radar output + registry + usage -> docs/data/radar.json + history
-tools/build_usage.py     Private scorecard -> docs/data/usage.json
+tools/build_site_data.py Radar output + history -> docs/data/radar.json + history
 tools/registry.json      Stripped public copy of the private framework registry
 tools/PROVENANCE.md      Source commit and sha256 of the vendored radar
 tests/                   unittest suite
@@ -35,9 +33,8 @@ paginates the pool at 25 per page. `tools/build_site_data.py --limit 400` then r
 only: if the radar run exits non-zero or returns a malformed payload, the build and commit steps
 never run and the previous good data stays live. Non-fatal issues collected during a build are
 written to the `warnings` array in `docs/data/radar.json` and shown in the page's notice bar.
-The refresh also fetches star counts for active registry packs via `tools/fetch_stars.py`
-(passed to the build with `--stars`), so adopted-pack trend lines have data even when a pack repo
-never appears in search results.
+Each candidate also gets a `trend` flag (`up`/`flat`/`down`) computed by comparing its score,
+rank and stars with the latest previous snapshot in `docs/data/history/`.
 
 ## Vendored radar
 
@@ -52,20 +49,8 @@ identical to the source.
 `tools/registry.json` holds all 11 entries from the private framework registry — `active`,
 `trial`, `candidate` and `tooling` — each stripped to `id`, `status`, `repo` and `evaluated_sha`.
 Update it manually: copy those four fields for every registry entry from the private framework
-registry, commit the change, and let the next refresh (or a local `build_site_data.py` run)
-rebuild the site data. The public page shows only `active` packs; the other entries are kept so
-overlap/watch checks still see the full registry.
-
-## Refreshing usage data
-
-Usage trends come from internal scorecard runs. From the repo root:
-
-```
-python tools/build_usage.py --scorecard <private scorecard.jsonl> --registry <private registry.json> --packs tools/registry.json --out docs/data/usage.json
-```
-
-Commit `docs/data/usage.json`. An empty file (the committed default) is valid and simply leaves
-trends in the `collecting` state.
+registry, commit the change. The registry is no longer exported to the public page; it stays in
+the repo so the radar's overlap/watch checks still see the full registry.
 
 ## Enabling GitHub Pages
 

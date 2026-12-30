@@ -11,36 +11,40 @@ def cand(**over):
             "archived": False, "fork": False, "in_registry": False}
     base.update(over); return base
 
-SP = "https://github.com/obra/superpowers"
+def snapshot(generated, candidates):
+    return {"generated": generated, "candidates": candidates}
+
+def prev(**over):
+    base = {"rank": 1, "full_name": "x/y", "repo_url": "https://github.com/x/y",
+            "score": 99, "stars": 60}
+    base.update(over); return base
 
 def payload(**over):
     base = {"generated": "2026-12-30", "queries": [{"id": "q1", "query": "topic:agent-skills stars:>=50", "sort": "updated"}],
             "warnings": [], "candidates": [cand()],
-            "in_registry": [cand(full_name="obra/superpowers", repo_url=SP, name="superpowers", stars=1234)],
-            "watch": [{"id": "superpowers", "status": "active", "repo": SP,
-                       "evaluated_sha": "522986dabe61efd8bee711a6ffe30df679cf6195",
-                       "head_sha": "a" * 40, "update_available": True}],
-            "skipped": {"fork": 1, "archived": 0}}
+            "in_registry": [], "watch": [], "skipped": {"fork": 1, "archived": 0}}
     base.update(over); return base
 
-REGISTRY = {"entries": [
-    {"id": "superpowers", "status": "active", "repo": SP, "evaluated_sha": "522986dabe61efd8bee711a6ffe30df679cf6195"},
-    {"id": "impeccable", "status": "trial", "repo": "https://github.com/pbakaus/impeccable", "evaluated_sha": "4" * 40}]}
-
 class BuildSiteDataTests(unittest.TestCase):
+    def trend(self, history):
+        return bsd.build_site_data(payload(), history=history)["candidates"][0]["trend"]
+
     def test_shape_rank_reindex_and_key_filtering(self):
         p = payload(candidates=[cand(full_name="a/one", repo_url="https://github.com/a/one"),
                                 cand(full_name=""),  # dropped
                                 cand(full_name="b/two", repo_url="https://github.com/b/two")])
-        site = bsd.build_site_data(p, REGISTRY, history=[], usage=None)
+        site = bsd.build_site_data(p, history=[])
         self.assertEqual(list(site), ["schema_version", "generated", "thresholds", "sources",
-                                      "skipped", "warnings", "candidates", "adopted", "in_registry", "trends"])
+                                      "skipped", "warnings", "candidates"])
         self.assertEqual(site["schema_version"], 1)
         self.assertEqual([c["rank"] for c in site["candidates"]], [1, 2])
+        self.assertEqual(set(site["candidates"][0]), set(bsd.CANDIDATE_KEYS))
+        self.assertIn("trend", site["candidates"][0])
         self.assertNotIn("sources", site["candidates"][0]); self.assertNotIn("fork", site["candidates"][0])
         self.assertEqual(site["sources"], p["queries"])
         self.assertEqual(site["thresholds"], bsd.DEFAULT_THRESHOLDS)
         self.assertEqual(site["skipped"], {"fork": 1, "archived": 0})
+        self.assertNotIn("adopted", site); self.assertNotIn("in_registry", site); self.assertNotIn("trends", site)
 
     def test_threshold_defaults_match_radar_parser(self):
         a = radar.build_parser().parse_args([])
@@ -50,118 +54,103 @@ class BuildSiteDataTests(unittest.TestCase):
 
     def test_candidate_missing_fields_tolerated_and_ranked(self):
         raw = cand(full_name="a/one", repo_url="https://github.com/a/one", description=None, licence=None, topics=None, stars="x")
-        site = bsd.build_site_data(payload(candidates=[raw]), REGISTRY, history=[], usage=None)
+        site = bsd.build_site_data(payload(candidates=[raw]), history=[])
         c = site["candidates"][0]
         self.assertEqual((c["description"], c["licence"], c["topics"], c["stars"]), ("", "unknown", [], 0))
+        self.assertEqual(c["trend"], "flat")
 
-    def test_adopted_only_active_entries(self):
-        p = payload(watch=payload()["watch"] + [
-            {"id": "impeccable", "status": "trial", "repo": "https://github.com/pbakaus/impeccable",
-             "evaluated_sha": "4" * 40, "head_sha": "b" * 40, "update_available": False}])
-        site = bsd.build_site_data(p, REGISTRY, history=[], usage=None)
-        self.assertEqual([a["id"] for a in site["adopted"]], ["superpowers"])
-        self.assertEqual(set(site["adopted"][0]), {"id", "status", "repo", "evaluated_sha", "head", "update_available"})
-        self.assertEqual(site["adopted"][0]["head"], "a" * 40)
-        self.assertTrue(site["adopted"][0]["update_available"])
-        # active pack with no watch item -> nulls, not dropped
-        site2 = bsd.build_site_data(payload(watch=[]), REGISTRY, history=[], usage=None)
-        self.assertEqual((site2["adopted"][0]["head"], site2["adopted"][0]["update_available"]), (None, None))
+    def test_no_history_gives_flat(self):
+        self.assertEqual(self.trend(None), "flat")
+        self.assertEqual(self.trend([]), "flat")
+        site = bsd.build_site_data(payload(generated="2026-12-30", candidates=[cand()]),
+                                   history=[snapshot("2026-12-20", [prev()])])
+        self.assertEqual([c["trend"] for c in site["candidates"]], ["flat"])
 
-    def test_stars_trend_uses_history_and_dedupes_current_date(self):
-        prev = bsd.build_site_data(payload(generated="2026-12-23"), REGISTRY, history=[], usage=None)
-        site = bsd.build_site_data(payload(), REGISTRY, history=[prev, prev], usage=None)
-        stars = site["trends"]["superpowers"]["stars"]
-        self.assertEqual(stars["points"], [{"label": "2026-12-23", "value": 1234}, {"label": "2026-12-30", "value": 1234}])
-        self.assertEqual((stars["count"], stars["state"], stars["current"]), (2, "ready", 1234))
-        site_same = bsd.build_site_data(payload(), REGISTRY, history=[site], usage=None)
-        self.assertEqual(site_same["trends"]["superpowers"]["stars"]["count"], 2)  # same-date snapshot replaced
+    def test_rank_improvement_alone_is_up(self):
+        self.assertEqual(self.trend([snapshot("2026-12-29", [prev(rank=5)])]), "up")
 
-    def test_missing_or_invalid_usage_yields_collecting(self):
-        site = bsd.build_site_data(payload(), REGISTRY, history=[], usage=None)
-        cr = site["trends"]["superpowers"]["clean_runs"]
-        self.assertEqual((cr["points"], cr["state"], cr["current"]), ([], "collecting", None))
-        warnings = []
-        direct = bsd.build_trends(site["adopted"], [], {"packs": {"superpowers": {"clean_runs": {"2026-12-21": 2}}}}, warnings)
-        self.assertEqual((direct["superpowers"]["stars"]["state"], direct["superpowers"]["clean_runs"]["points"]),
-                         ("collecting", [{"label": "2026-12-21", "value": 2}]))
-        one = bsd.build_site_data(payload(), REGISTRY, history=[],
-                                  usage={"generated": "2026-12-30", "packs": {"superpowers": {"clean_runs": {"2026-12-21": 2}}}})
-        self.assertEqual(one["trends"]["superpowers"]["clean_runs"]["state"], "collecting")
-        self.assertEqual(one["trends"]["superpowers"]["clean_runs"]["current"], 2)
-        bad = bsd.build_site_data(payload(), REGISTRY, history=[], usage={"packs": "nope"})
-        self.assertTrue(any("usage.json ignored" in w for w in bad["warnings"]))
-        self.assertEqual(bad["trends"]["superpowers"]["clean_runs"]["state"], "collecting")
+    def test_score_decrease_alone_is_down(self):
+        self.assertEqual(self.trend([snapshot("2026-12-29", [prev(score=110)])]), "down")
+
+    def test_stars_increase_with_rank_and_score_equal_is_up(self):
+        self.assertEqual(self.trend([snapshot("2026-12-29", [prev(stars=50)])]), "up")
+
+    def test_conflicting_signals_tie_to_flat(self):
+        self.assertEqual(self.trend([snapshot("2026-12-29", [prev(score=110, stars=50)])]), "flat")
+
+    def test_equal_signals_are_flat(self):
+        self.assertEqual(self.trend([snapshot("2026-12-29", [prev()])]), "flat")
+
+    def test_matches_by_normalized_repo_url(self):
+        old = prev(full_name="old/name", repo_url="https://GitHub.com/X/Y.git/", stars=50)
+        self.assertEqual(self.trend([snapshot("2026-12-29", [old])]), "up")
+
+    def test_falls_back_to_lowercased_full_name(self):
+        old = prev(full_name="X/Y", repo_url="", stars=50)
+        self.assertEqual(self.trend([snapshot("2026-12-29", [old])]), "up")
+        other_url = prev(full_name="x/y", repo_url="https://github.com/legacy/repo", stars=50)
+        self.assertEqual(self.trend([snapshot("2026-12-29", [other_url])]), "up")
+
+    def test_new_candidate_is_flat(self):
+        old = prev(full_name="other/repo", repo_url="https://github.com/other/repo", stars=1)
+        self.assertEqual(self.trend([snapshot("2026-12-29", [old])]), "flat")
+
+    def test_uses_latest_previous_snapshot_by_date(self):
+        older = snapshot("2026-12-20", [prev(score=120)])   # would be down
+        newer = snapshot("2026-12-29", [prev(score=90)])    # up
+        self.assertEqual(self.trend([newer, older]), "up")
+        same_day = snapshot("2026-12-30", [prev(score=120)])
+        self.assertEqual(self.trend([newer, same_day]), "up")
+
+    def test_load_history_skips_invalid_snapshots_with_warning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            (t / "2026-12-29.json").write_text(json.dumps(snapshot("2026-12-29", [prev()])), encoding="utf-8")
+            (t / "2026-12-28.json").write_text(json.dumps({"generated": "2026-12-28"}), encoding="utf-8")
+            (t / "2026-12-26.json").write_text("not json", encoding="utf-8")
+            (t / "notes.txt").write_text("ignored", encoding="utf-8")
+            warnings = []
+            snaps = bsd.load_history(t, warnings)
+            self.assertEqual([s["generated"] for s in snaps], ["2026-12-29"])
+            self.assertEqual(len(warnings), 2)
+            self.assertTrue(any("2026-12-28.json" in w and "skipped" in w for w in warnings))
+            self.assertTrue(any("2026-12-26.json" in w and "skipped" in w for w in warnings))
 
     def test_main_writes_site_and_history_and_invalid_payload_writes_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp); pfile = t / "radar.json"; out = t / "data" / "radar.json"; hist = t / "data" / "history"
+            hist.mkdir(parents=True)
+            (hist / "2026-12-29.json").write_text(json.dumps(snapshot("2026-12-29", [prev(stars=50)])), encoding="utf-8")
+            (hist / "2026-12-28.json").write_text(json.dumps({"generated": "2026-12-28"}), encoding="utf-8")
             pfile.write_text(json.dumps(payload()), encoding="utf-8")
-            argv = ["--radar", str(pfile), "--registry", "tools/registry.json", "--out", str(out),
-                    "--history-dir", str(hist), "--usage", str(t / "missing-usage.json")]
+            argv = ["--radar", str(pfile), "--out", str(out), "--history-dir", str(hist)]
             self.assertEqual(bsd.main(argv), 0)
             site = json.loads(out.read_text(encoding="utf-8"))
             self.assertEqual(site["generated"], "2026-12-30")
+            self.assertEqual(site["candidates"][0]["trend"], "up")
+            self.assertTrue(any("2026-12-28.json" in w for w in site["warnings"]))
             self.assertEqual((hist / "2026-12-30.json").read_text(encoding="utf-8"), out.read_text(encoding="utf-8"))
             before = out.read_bytes()
             pfile.write_text(json.dumps({"generated": "bad-date", "candidates": []}), encoding="utf-8")
             self.assertEqual(bsd.main(argv), 1)
             self.assertEqual(out.read_bytes(), before)
-            self.assertEqual(sorted(p.name for p in hist.iterdir()), ["2026-12-30.json"])
+            self.assertEqual(sorted(p.name for p in hist.iterdir()),
+                             ["2026-12-28.json", "2026-12-29.json", "2026-12-30.json"])
             pfile.write_text("not json", encoding="utf-8")
             self.assertEqual(bsd.main(argv), 1)
             self.assertEqual(out.read_bytes(), before)
 
-    def test_stars_override_records_pack_absent_from_search(self):
-        site = bsd.build_site_data(payload(in_registry=[], candidates=[cand()]), REGISTRY,
-                                   history=[], usage=None, stars={"superpowers": 1234})
-        stars = site["trends"]["superpowers"]["stars"]
-        self.assertEqual((stars["current"], stars["count"], stars["state"]), (1234, 1, "collecting"))
-
-    def test_stars_carry_forward_via_history(self):
-        day1 = bsd.build_site_data(payload(generated="2026-12-30", in_registry=[], candidates=[cand()]),
-                                   REGISTRY, history=[], usage=None, stars={"superpowers": 100})
-        day2 = bsd.build_site_data(payload(generated="2026-12-31", in_registry=[], candidates=[cand()]),
-                                   REGISTRY, history=[day1], usage=None, stars={"superpowers": 150})
-        s = day2["trends"]["superpowers"]["stars"]
-        self.assertEqual((s["count"], s["state"]), (2, "ready"))
-        self.assertEqual([pt["value"] for pt in s["points"]], [100, 150])
-        no_stars = bsd.build_site_data(payload(generated="2026-12-31", in_registry=[], candidates=[cand()]),
-                                       REGISTRY, history=[day1], usage=None, stars=None)
-        s2 = no_stars["trends"]["superpowers"]["stars"]
-        self.assertEqual((s2["count"], [pt["value"] for pt in s2["points"]]), (1, [100]))
-
-    def _run_same_day_stars(self, tmp, stars_first, stars_second):
-        t = Path(tmp)
-        pfile = t / "radar.json"
-        out = t / "data" / "radar.json"
-        hist = t / "data" / "history"
-        reg = t / "registry.json"
-        reg.write_text(json.dumps(REGISTRY), encoding="utf-8")
-        pfile.write_text(json.dumps(payload(in_registry=[], candidates=[cand()])), encoding="utf-8")
-        base = ["--radar", str(pfile), "--registry", str(reg), "--out", str(out),
-                "--history-dir", str(hist), "--usage", str(t / "missing-usage.json")]
-        s1 = t / "stars1.json"; s1.write_text(json.dumps({"stars": stars_first}), encoding="utf-8")
-        s2 = t / "stars2.json"; s2.write_text(json.dumps({"stars": stars_second}), encoding="utf-8")
-        self.assertEqual(bsd.main(base + ["--stars", str(s1)]), 0)
-        first = json.loads(out.read_text(encoding="utf-8"))["trends"]["superpowers"]["stars"]["points"]
-        self.assertEqual(first, [{"label": "2026-12-30", "value": 100}])
-        self.assertEqual(bsd.main(base + ["--stars", str(s2)]), 0)
-        return json.loads(out.read_text(encoding="utf-8"))["trends"]["superpowers"]["stars"]
-
-    def test_partial_stars_same_day_refresh_keeps_prior_point(self):
+    def test_main_excludes_same_day_history(self):
         with tempfile.TemporaryDirectory() as tmp:
-            stars = self._run_same_day_stars(tmp, {"superpowers": 100}, {})
-            self.assertEqual(stars["points"], [{"label": "2026-12-30", "value": 100}])
-            self.assertEqual((stars["count"], stars["current"]), (1, 100))
-
-    def test_partial_stars_same_day_refresh_overrides_when_present(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            stars = self._run_same_day_stars(tmp, {"superpowers": 100}, {"superpowers": 150})
-            self.assertEqual(stars["points"], [{"label": "2026-12-30", "value": 150}])
-            self.assertEqual((stars["count"], stars["current"]), (1, 150))
+            t = Path(tmp); pfile = t / "radar.json"; out = t / "data" / "radar.json"; hist = t / "data" / "history"
+            hist.mkdir(parents=True)
+            (hist / "2026-12-30.json").write_text(json.dumps(snapshot("2026-12-30", [prev(score=120)])), encoding="utf-8")
+            pfile.write_text(json.dumps(payload()), encoding="utf-8")
+            self.assertEqual(bsd.main(["--radar", str(pfile), "--out", str(out), "--history-dir", str(hist)]), 0)
+            self.assertEqual(json.loads(out.read_text(encoding="utf-8"))["candidates"][0]["trend"], "flat")
 
     def test_scripts_run_directly_from_repo_root(self):
         root = Path(__file__).resolve().parents[1]
-        for script in ("tools/build_site_data.py", "tools/build_usage.py"):
+        for script in ("tools/build_site_data.py",):
             proc = subprocess.run([sys.executable, script, "--help"], cwd=root, capture_output=True, text=True)
             self.assertEqual(proc.returncode, 0, script + ": " + proc.stderr)

@@ -102,3 +102,4 @@ The stars series comes from the history snapshots (`docs/data/history/YYYY-MM-DD
 - **Public "Adopted packs" strip.** Only registry entries with `status: active` (superpowers, compound-engineering, addyosmani-agent-skills, mattpocock-skills) appear on the public page, with the update-available badge from the watch data. `trial` / `candidate` / `tooling` entries stay internal (not shown publicly).
 - Amendment 2026-12-30: refresh cadence changed from weekly to daily (cron 0 6 * * *); operator decision.
 - Amendment 2026-12-30: candidates are the full matched pool (radar --limit 400 per run, the 4-query × 100 fetch cap); the page paginates 25 per page instead of a 25-candidate cutoff.
+- Amendment 2026-12-30 (2): adopted packs, trend series, stars and usage export removed from the public data/page; per-candidate trend arrows (up/flat/down) added; site data keys: schema_version, generated, thresholds, sources, skipped, warnings, candidates.
