@@ -62,3 +62,11 @@ class SiteContractTests(unittest.TestCase):
                      "Built with the OC Baseline framework", "MIT"):
             self.assertIn(text, self.html)
         self.assertIn("prefers-reduced-motion", self.css)
+
+    def test_favicon_link_and_file(self):
+        self.assertIn('<link rel="icon" type="image/svg+xml" href="favicon.svg">', self.html)
+        favicon = DOCS / "favicon.svg"
+        self.assertTrue(favicon.exists())
+        text = favicon.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("<svg"))
+        self.assertLess(len(text.encode("utf-8")), 1024)
