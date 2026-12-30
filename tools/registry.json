@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-30",
+  "entries": [
+    {"id": "superpowers", "status": "active", "repo": "https://github.com/obra/superpowers", "evaluated_sha": "522986dabe61efd8bee711a6ffe30df679cf6195"},
+    {"id": "compound-engineering", "status": "active", "repo": "https://github.com/EveryInc/compound-engineering-plugin", "evaluated_sha": "968d5ad445a5f8d4844f3174a0834606cf334373"},
+    {"id": "addyosmani-agent-skills", "status": "active", "repo": "https://github.com/addyosmani/agent-skills", "evaluated_sha": "702dac3bb2282d8c88c003acb15070e21331cd08"},
+    {"id": "mattpocock-skills", "status": "active", "repo": "https://github.com/mattpocock/skills", "evaluated_sha": "a4351dd7ce7ab86cc94a183efb05abaccbae2470"},
+    {"id": "impeccable", "status": "trial", "repo": "https://github.com/pbakaus/impeccable", "evaluated_sha": "4216d6b1d942f86182a098b63badabaff4019138"},
+    {"id": "unslop", "status": "trial", "repo": "https://github.com/heydamir/unslop", "evaluated_sha": "86c7e48a902b3ebab404a79489efdf16ae068773"},
+    {"id": "oil-ui", "status": "trial", "repo": "https://github.com/oil-oil/oil-ui", "evaluated_sha": "5c8578209764900df93fba6762cd74ba88e23cab"},
+    {"id": "ponytail", "status": "trial", "repo": "https://github.com/DietrichGebert/ponytail", "evaluated_sha": "c01848810e995f356b91dfcf5d1d24fa8c5dda67"},
+    {"id": "cloudflare-security-audit", "status": "candidate", "repo": "https://github.com/cloudflare/security-audit-skill", "evaluated_sha": "ff8913ca900023b4b50b7d0db54fb9c321d7d29f"},
+    {"id": "astryx", "status": "candidate", "repo": "https://github.com/meta/astryx", "evaluated_sha": "80022d1ce71fd5fbbb752968b98480f46463b177"},
+    {"id": "skills-cli", "status": "tooling", "repo": "https://github.com/vercel-labs/skills", "evaluated_sha": "cf40f6eb937e8ec9212250622e95d59b276f6802"}
+  ]
+}
