@@ -67,6 +67,16 @@ class SiteContractTests(unittest.TestCase):
         # penalty points inside a warning flag must not inherit the green chip-points colour
         self.assertIn(".flag .chip-points { color: var(--warn-ink); }", self.css)
 
+    def test_pagination_controls_and_functions_present(self):
+        for i in ("pagination", "page-prev", "page-info", "page-next"):
+            self.assertIn(f'id="{i}"', self.html)
+        self.assertIn('id="page-prev" type="button"', self.html)
+        self.assertIn('id="page-next" type="button"', self.html)
+        self.assertIn("PAGE_SIZE = 25", self.js)
+        self.assertIn("function paginateCandidates(list, page)", self.js)
+        self.assertIn("function updatePagination(result)", self.js)
+        self.assertIn('No candidates match these filters.', self.js)
+
     def test_favicon_link_and_file(self):
         self.assertIn('<link rel="icon" type="image/svg+xml" href="favicon.svg">', self.html)
         favicon = DOCS / "favicon.svg"

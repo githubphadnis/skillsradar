@@ -19,13 +19,13 @@ jobs:
       - name: Run radar
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python tools/radar.py --json --write --out "$RUNNER_TEMP/radar.json"
+        run: python tools/radar.py --json --write --limit 400 --out "$RUNNER_TEMP/radar.json"
       - name: Fetch adopted stars
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python tools/fetch_stars.py --registry tools/registry.json --out "$RUNNER_TEMP/adopted-stars.json"
       - name: Build site data
-        run: python tools/build_site_data.py --radar "$RUNNER_TEMP/radar.json" --registry tools/registry.json --out docs/data/radar.json --history-dir docs/data/history --usage docs/data/usage.json --stars "$RUNNER_TEMP/adopted-stars.json"
+        run: python tools/build_site_data.py --limit 400 --radar "$RUNNER_TEMP/radar.json" --registry tools/registry.json --out docs/data/radar.json --history-dir docs/data/history --usage docs/data/usage.json --stars "$RUNNER_TEMP/adopted-stars.json"
       - name: Commit data
         run: |
           git config user.name "github-actions[bot]"

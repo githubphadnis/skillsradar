@@ -27,8 +27,10 @@ CREDITS.md               Third-party owners, repos and licences
 
 ## How the daily refresh works
 
-`.github/workflows/radar.yml` runs `tools/radar.py --json --write` on a cron schedule
-(daily 06:00 UTC) and on `workflow_dispatch`. `tools/build_site_data.py` then regenerates
+`.github/workflows/radar.yml` runs `tools/radar.py --json --write --limit 400` on a cron schedule
+(daily 06:00 UTC) and on `workflow_dispatch` — the full matched candidate pool (up to the radar
+fetch cap: 4 queries × 100 results per page = 400 raw items), not a 25-candidate cutoff. The page
+paginates the pool at 25 per page. `tools/build_site_data.py --limit 400` then regenerates
 `docs/data/radar.json` and a dated snapshot in `docs/data/history/`. Publishing is clean-run
 only: if the radar run exits non-zero or returns a malformed payload, the build and commit steps
 never run and the previous good data stays live. Non-fatal issues collected during a build are

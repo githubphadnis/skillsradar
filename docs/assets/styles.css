@@ -184,6 +184,29 @@ input[type="checkbox"] { width: 1.05rem; height: 1.05rem; margin: 0; accent-colo
 .result-count { margin: 0 0 0.75rem; color: var(--muted); font-family: var(--mono); font-size: 0.75rem; }
 .result-count:empty { display: none; }
 
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+.pagination[hidden] { display: none; }
+.pagination button {
+  min-height: 2.4rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.pagination button:hover:not(:disabled) { border-color: var(--ink-2); color: var(--ink); }
+.pagination button:disabled { opacity: 0.45; cursor: default; }
+.page-info { color: var(--muted); font-family: var(--mono); font-size: 0.75rem; }
+
 .candidate-list {
   margin: 0;
   padding: 0;

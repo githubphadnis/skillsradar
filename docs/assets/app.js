@@ -2,6 +2,7 @@
 
 const DATA_URL = "data/radar.json";
 const DATA_UNAVAILABLE_MESSAGE = "Radar data unavailable";
+const PAGE_SIZE = 25;
 
 const filterState = {
   query: "",
@@ -12,6 +13,7 @@ const filterState = {
 };
 
 let currentSite = null;
+let currentPage = 1;
 
 function safeRepoUrl(url) {
   const prefix = "https://github.com/";
@@ -65,6 +67,22 @@ function filterCandidates(candidates, state) {
   return visible;
 }
 
+function paginateCandidates(list, page) {
+  const all = Array.isArray(list) ? list : [];
+  const total = all.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const requested = Math.trunc(Number(page)) || 1;
+  const current = Math.min(Math.max(requested, 1), pages);
+  const start = (current - 1) * PAGE_SIZE;
+  return {
+    items: all.slice(start, start + PAGE_SIZE),
+    page: current,
+    pages,
+    total,
+    pageSize: PAGE_SIZE,
+  };
+}
+
 function make(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -90,10 +108,25 @@ function showNotice(message) {
   notice.hidden = false;
 }
 
-function updateCandidateCount(total, shown) {
+function updateCandidateCount(total, shown, page, pages) {
   const count = document.getElementById("candidate-count");
   if (!count) return;
-  count.textContent = total + (total === 1 ? " candidate · " : " candidates · ") + shown + " shown";
+  let text = total + (total === 1 ? " candidate · " : " candidates · ") + shown + " shown";
+  if (pages > 1) text += " · page " + page + " of " + pages;
+  count.textContent = text;
+}
+
+function updatePagination(result) {
+  const nav = document.getElementById("pagination");
+  const prev = document.getElementById("page-prev");
+  const next = document.getElementById("page-next");
+  const info = document.getElementById("page-info");
+  if (!nav || !prev || !next || !info) return;
+  const show = result.total > 0 && result.pages > 1;
+  nav.hidden = !show;
+  prev.disabled = !show || result.page <= 1;
+  next.disabled = !show || result.page >= result.pages;
+  info.textContent = show ? "Page " + result.page + " of " + result.pages : "";
 }
 
 function appendReason(chips, reason, className) {
@@ -115,13 +148,16 @@ function renderCandidates(site) {
   list.textContent = "";
   const candidates = Array.isArray(site && site.candidates) ? site.candidates : [];
   const visible = filterCandidates(candidates, filterState);
-  updateCandidateCount(candidates.length, visible.length);
+  const paged = paginateCandidates(visible, currentPage);
+  currentPage = paged.page;
+  updateCandidateCount(candidates.length, visible.length, paged.page, paged.pages);
+  updatePagination(paged);
   if (visible.length === 0) {
     list.appendChild(make("li", "empty-state", "No candidates match these filters."));
     return;
   }
-  visible.forEach((cand, index) => {
-    const rank = Number.isInteger(cand.rank) ? cand.rank : index + 1;
+  paged.items.forEach((cand, index) => {
+    const rank = Number.isInteger(cand.rank) ? cand.rank : (paged.page - 1) * paged.pageSize + index + 1;
     const item = make("li", "candidate");
     item.appendChild(make("span", "candidate-rank", "#" + rank));
 
@@ -267,9 +303,21 @@ function wireFilters() {
     const eventName = id === "search" ? "input" : "change";
     control.addEventListener(eventName, () => {
       readFilterState();
+      currentPage = 1;
       if (currentSite) renderCandidates(currentSite);
     });
   });
+}
+
+function wirePagination() {
+  const step = (delta) => {
+    currentPage += delta;
+    if (currentSite) renderCandidates(currentSite);
+  };
+  const prev = document.getElementById("page-prev");
+  const next = document.getElementById("page-next");
+  if (prev) prev.addEventListener("click", () => step(-1));
+  if (next) next.addEventListener("click", () => step(1));
 }
 
 async function init() {
@@ -277,6 +325,7 @@ async function init() {
   if (generated) generated.textContent = "Loading radar data…";
   readFilterState();
   wireFilters();
+  wirePagination();
   await fetch(DATA_URL)
     .then((response) => {
       if (!response.ok) throw new Error(String(response.status));
@@ -288,6 +337,7 @@ async function init() {
       }
       currentSite = site;
       readFilterState();
+      currentPage = 1;
       renderStatic(site);
       renderCandidates(site);
       renderAdopted(site);
