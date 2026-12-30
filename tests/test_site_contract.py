@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 IDS = ["manifesto", "last-generated", "status-notice", "candidates", "search",
-       "filter-opencode", "filter-licence", "filter-hide-flagged", "sort",
+       "filter-opencode", "filter-licence", "filter-show-blocked", "filter-hide-flagged", "sort",
        "candidate-count", "candidate-list", "pagination", "page-prev", "page-info",
        "page-next", "how-we-score", "thresholds-line", "query-list", "credits"]
 
@@ -94,9 +94,10 @@ class SiteContractTests(unittest.TestCase):
             "Daily index", "DAILY INDEX", "topmeta",
             "Ranked daily from public repository signals",
             "Filters run in your browser", "section-note",
+            "Broadside Index · Segoe / Georgia / Consolas",
         ):
             self.assertNotIn(removed, self.html)
-        for removed in (".topmeta", ".section-note"):
+        for removed in (".topmeta", ".section-note", ".footer-bar .meta"):
             self.assertNotIn(removed, self.css)
 
     def test_scoring_and_credits_are_collapsed_details_in_footer(self):
@@ -112,6 +113,58 @@ class SiteContractTests(unittest.TestCase):
         for needle in ("CREDITS.md", "Built with the OC Baseline framework", "MIT"):
             self.assertIn(needle, credits_block)
         self.assertIn("Skills Radar · MIT", footer)
+
+    def test_how_we_score_describes_v2_gates_signals_and_non_scoring_facets(self):
+        score_block = self.html[self.html.index('id="how-we-score"'):self.html.index('id="credits"')]
+        for old in (
+            "+30 / +5 / 0", "+20 / +15 / +10 / +5", "skill terms +10",
+            "SKILL.md enrich", "+15 / −10", "+15 / +5", "+10 / +7 / +4",
+            "Stack-agnostic +10", "Registry overlap", "−10 each",
+        ):
+            self.assertNotIn(old, score_block)
+        for new in (
+            "verified SKILL.md", "Permissive allowlist", "MPL-2.0", "LGPL-*",
+            "CC-BY-SA-*", "licence review", "blocked", "Registry gate",
+            "max 75", "SKILL.md verified", "+35", "+20 / +12 / +6",
+            "+10 / +5", "Multi-skill depth", "OpenCode mention is a filter only",
+            "stack scope is a tag only", "pushed date", "same scoring version",
+            "triage", "Missing metadata",
+        ):
+            self.assertIn(new, score_block)
+        for old in ("Stack-agnostic", "Registry overlap", "stack-agnostic"):
+            self.assertNotIn(old, self.html)
+
+    def test_blocked_licence_toggle_defaults_unchecked_and_filters_and_badges(self):
+        self.assertIn(
+            '<label for="filter-show-blocked"><input id="filter-show-blocked" type="checkbox"> '
+            "Show blocked licences</label>",
+            self.html,
+        )
+        self.assertNotRegex(self.html, r'id="filter-show-blocked"[^>]*\bchecked\b')
+        self.assertIn("showBlocked: false", self.js)
+        filter_fn = self.js[
+            self.js.index("function filterCandidates"):self.js.index("function paginateCandidates")
+        ]
+        self.assertIn('if (!showBlocked && cand.licence_status === "blocked") return false;', filter_fn)
+        read_fn = self.js[
+            self.js.index("function readFilterState()"):self.js.index("function wireFilters()")
+        ]
+        self.assertIn('"filter-show-blocked"', read_fn)
+        wire_fn = self.js[
+            self.js.index("function wireFilters()"):self.js.index("function wirePagination()")
+        ]
+        self.assertIn('"filter-show-blocked"', wire_fn)
+        self.assertIn('"licence review"', self.js)
+        self.assertIn('"licence blocked"', self.js)
+        self.assertIn("gate-badge", self.js)
+        for css_class in (".gate-badge", ".gate-review", ".gate-blocked"):
+            self.assertIn(css_class, self.css)
+
+    def test_thresholds_line_renders_enrich_value(self):
+        render = self.js[
+            self.js.index("function renderStatic(site)"):self.js.index("function readFilterState()")
+        ]
+        self.assertIn('parts.push("enrich " + thresholds.enrich)', render)
 
     def test_no_html_injection_apis_or_inline_handlers(self):
         for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
@@ -149,6 +202,16 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn("last-generated", self.js)
         self.assertIn("if (!site || !Array.isArray(site.candidates))", self.js)
         self.assertNotIn("site.adopted", self.js)
+
+    def test_stale_v1_data_shows_accessible_notice_and_v2_stays_quiet(self):
+        self.assertIn('STALE_DATA_MESSAGE = "Showing data from the previous scoring run. '
+                      'The v2 scoring refresh arrives after the next daily radar run."', self.js)
+        stale_check = self.js[self.js.index("function renderStatic(site)"):self.js.index("function readFilterState()")]
+        self.assertIn("site.scoring_version !== 2", stale_check)
+        self.assertIn("showNotice(", stale_check)
+        self.assertIn("STALE_DATA_MESSAGE", stale_check)
+        self.assertIn('<div id="status-notice" class="status-notice" role="status" aria-live="polite" hidden></div>',
+                      self.html)
 
     def test_hash_decode_guarded_and_fetch_failure_clears_loading_state(self):
         fn = self.js[self.js.index("function openTargetDetails()"):]

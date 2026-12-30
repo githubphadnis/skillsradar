@@ -112,6 +112,13 @@ know it.
 9. **Report.** Return the final answer in the format below. Stop once the requested outcome is
    verified, or report the unresolved blocker honestly.
 
+## Step budget and final answer
+
+Your step budget is enforced: on your last allowed step tools are disabled. Finish all delegation
+and git checks before that step and use the final step to write the complete visible final answer
+as text in the format below — never end a turn with empty output. If the budget runs low, stop
+delegating and report verified results plus explicit gaps.
+
 ## Final answer format
 
 - **Outcome:** one or two sentences on what was delivered (or the blocker).

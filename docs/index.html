@@ -68,6 +68,9 @@
           <div class="field field-check">
             <label for="filter-hide-flagged"><input id="filter-hide-flagged" type="checkbox"> Hide flagged</label>
           </div>
+          <div class="field field-check">
+            <label for="filter-show-blocked"><input id="filter-show-blocked" type="checkbox"> Show blocked licences</label>
+          </div>
         </div>
 
         <p id="candidate-count" class="result-count" aria-live="polite"></p>
@@ -100,11 +103,40 @@
       <details id="how-we-score" class="fold">
         <summary>How we score</summary>
         <div class="fold-body">
-          <p>A transparent additive score from public GitHub metadata. No hidden weights.</p>
+          <p>A transparent additive score from public GitHub metadata. Three gates decide what is listed; four signals then score each listed repo out of 75. No hidden weights.</p>
           <p id="thresholds-line" class="meta-line"></p>
           <div class="table-wrap">
             <table class="score-table">
-              <caption>Scoring rules used by the daily radar</caption>
+              <caption>Gates — decide what is listed (0 points)</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Gate</th>
+                  <th scope="col">Points</th>
+                  <th scope="col">Rule</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">SKILL.md gate</th>
+                  <td>0</td>
+                  <td>Only repos with at least one verified SKILL.md are listed; checked-none or unverifiable repos are excluded.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Licence gate</th>
+                  <td>0</td>
+                  <td>Permissive allowlist (MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, CC-BY-4.0, CC0-1.0, Unlicense) passes; weak copyleft (MPL-2.0, LGPL-*, CC-BY-SA-*) gets a “licence review” badge; everything else including GPL, AGPL, unknown or none is blocked and hidden unless “Show blocked licences” is ticked.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Registry gate</th>
+                  <td>0</td>
+                  <td>Already-registered or adopted repos are not ranked and are tracked for upstream updates; name overlap is an informational flag only.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-wrap">
+            <table class="score-table">
+              <caption>Scoring signals — verified repos only (max 75)</caption>
               <thead>
                 <tr>
                   <th scope="col">Signal</th>
@@ -114,48 +146,29 @@
               </thead>
               <tbody>
                 <tr>
-                  <th scope="row">Licence</th>
-                  <td>+30 / +5 / 0</td>
-                  <td>Permissive allowlist +30; weak copyleft +5; other or unknown 0, flagged for review.</td>
-                </tr>
-                <tr>
-                  <th scope="row">Activity</th>
-                  <td>+20 / +15 / +10 / +5</td>
-                  <td>Pushed ≤14 days +20, ≤30 days +15, ≤60 days +10, within the source window +5. Older pushes are flagged stale.</td>
-                </tr>
-                <tr>
-                  <th scope="row">Skill terms</th>
-                  <td>+10</td>
-                  <td>“skill” or “skills” appears in the name, description or topics.</td>
-                </tr>
-                <tr>
-                  <th scope="row">SKILL.md enrich</th>
-                  <td>+15 / −10</td>
-                  <td>At least one SKILL.md found +15; checked and none found −10.</td>
-                </tr>
-                <tr>
-                  <th scope="row">OpenCode mention</th>
-                  <td>+15 / +5</td>
-                  <td>Mentions OpenCode +15; otherwise +5, flagging Claude-only repos.</td>
+                  <th scope="row">SKILL.md verified</th>
+                  <td>+35</td>
+                  <td>At least one verified SKILL.md in the repo tree.</td>
                 </tr>
                 <tr>
                   <th scope="row">Stars</th>
-                  <td>+10 / +7 / +4</td>
-                  <td>≥1000 stars +10, ≥200 +7, ≥50 +4.</td>
+                  <td>+20 / +12 / +6</td>
+                  <td>≥1000 stars +20, ≥250 +12, ≥75 +6; 15–74 stars scores 0.</td>
                 </tr>
                 <tr>
-                  <th scope="row">Stack-agnostic</th>
+                  <th scope="row">Freshness</th>
+                  <td>+10 / +5</td>
+                  <td>GitHub pushed date ≤30 days +10, ≤90 days +5; 91–180 days scores 0.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Multi-skill depth</th>
                   <td>+10</td>
-                  <td>No framework-specific tokens (React, Tailwind, Next.js, Vue, Django, Rails, Swift, Flutter, Android, iOS).</td>
-                </tr>
-                <tr>
-                  <th scope="row">Registry overlap</th>
-                  <td>−10 each</td>
-                  <td>Each already-registered or adopted pack the candidate overlaps.</td>
+                  <td>At least two SKILL.md paths or at least one script file in the pack.</td>
                 </tr>
               </tbody>
             </table>
           </div>
+          <p>Not scored: OpenCode mention is a filter only, and stack scope is a tag only.</p>
 
           <h3>Queries this run covers</h3>
           <ul id="query-list" class="plain-list"></ul>
@@ -163,8 +176,10 @@
           <h3>Honest limits</h3>
           <ul class="limits-list">
             <li>The score is a triage signal from public repository metadata — not a security audit or a runtime quality guarantee.</li>
-            <li>Stars and push dates are point-in-time snapshots; every trend arrow compares against the previous snapshot only, and with a single snapshot all rows are flat.</li>
-            <li>Missing fields are tolerated and shown as unknown or 0 rather than guessed.</li>
+            <li>Freshness uses the GitHub pushed date; it counts CI and dependency churn and does not prove meaningful commits.</li>
+            <li>The licence gate hides blocked licences by default and badges weak copyleft as “licence review”; check the repository’s actual licence before adopting.</li>
+            <li>Trend arrows compare only snapshots with the same scoring version, so rows stay flat until the next scored snapshot.</li>
+            <li>Missing metadata defaults to 0 or unknown rather than guessed.</li>
             <li>Adoption is manual. The radar never installs, runs or endorses third-party code.</li>
           </ul>
         </div>
@@ -193,7 +208,6 @@
     <div class="footer-bar">
       <div class="wrap">
         <p>Skills Radar · MIT · data generated daily from public GitHub signals</p>
-        <p class="meta">Broadside Index · Segoe / Georgia / Consolas</p>
       </div>
     </div>
   </footer>

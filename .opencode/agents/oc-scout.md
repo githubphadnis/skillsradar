@@ -2,7 +2,7 @@
 description: Fast read-only reconnaissance specialist. Locates files, symbols, conventions, tests, and relevant docs; returns concise findings with paths and line ranges. Use for broad codebase searches.
 mode: subagent
 color: "#2bb673"
-steps: 10
+steps: 24
 permissions:
   - action: edit
     resource: "*"
@@ -38,6 +38,16 @@ ranges around matches.
   need to open.
 - If something is not found, say what you searched and what absence implies. Never guess that a
   file or symbol exists.
+
+## Step budget and final answer
+
+This task has a hard step limit. Stop exploring as soon as the brief can be answered. Keep reads
+targeted: use line ranges, and if a read fails for file size, read a smaller range instead of the
+whole file. Shell is denied, so never call shell-based command tools for file reading. Your step
+budget is enforced: on your last allowed step tools are disabled. Finish all reads before that
+step and use the final step to write the complete visible report as text in the format below —
+never end a turn with empty output. If the budget runs low, stop reading and report your findings
+plus explicit gaps.
 
 ## Report format
 

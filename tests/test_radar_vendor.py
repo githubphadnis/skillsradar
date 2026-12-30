@@ -6,7 +6,7 @@ from tools import radar
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_FIELDS = {"id", "status", "repo", "evaluated_sha"}
-SOURCE_COMMIT = "b2544c87ffbab2e8c0145e0d0e7478cdd2b79a0b"
+SOURCE_COMMIT = "0d0783c98df934d40cc3d300462169d50b4ec67b"
 
 
 class RadarVendorTests(unittest.TestCase):
@@ -18,9 +18,13 @@ class RadarVendorTests(unittest.TestCase):
 
     def test_scoring_defaults_and_exit_codes_intact(self):
         args = radar.build_parser().parse_args([])
-        self.assertEqual((args.min_stars, args.since_days, args.limit, args.enrich, args.sources),
-                         (50, 90, 25, 5, "all"))
+        self.assertEqual((args.min_stars, args.since_days, args.limit, args.sources),
+                         (15, 180, 25, "all"))
+        self.assertFalse(hasattr(args, "enrich"))
         self.assertFalse(args.no_watch)
+        with self.assertRaises(SystemExit) as cm:
+            radar.build_parser().parse_args(["--enrich", "5"])
+        self.assertEqual(cm.exception.code, 2)
         self.assertEqual(radar.ALLOWED_LICENCES, {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause",
                                                   "ISC", "0BSD", "CC-BY-4.0", "CC0-1.0", "Unlicense"})
         self.assertEqual(radar.main(["--sources", "nope"]), 1)  # RadarError -> exit 1

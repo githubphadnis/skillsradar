@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Skill radar v0: discover and score agent-skills repositories on GitHub.
+"""Skill radar v2: discover and score agent-skills repositories on GitHub.
 
 Read-only discovery companion to frameworks/adopt.py and frameworks/scorecard.py.
 Prints a markdown report to stdout by default; --write updates docs/RADAR.md.
@@ -9,27 +9,31 @@ Search queries (all use stars:>=min-stars and pushed:>=since unless noted):
   q1  topic:agent-skills                              sort updated
   q2  topic:opencode-skills                           sort updated
   q3  topic:claude-skills                             sort updated
-  q4  "agent skills" in:name,description,readme       sort stars
-      (stars:>=max(min-stars, 100))
+  q4  "agent skills" in:name,description              sort stars
 
-Scoring (reasons in the report mirror these rules):
-  licence    allowlist (MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD,
-             CC-BY-4.0, CC0-1.0, Unlicense) +30; weak copyleft (MPL-2.0, LGPL-*,
-             CC-BY-SA-*) +5 flag licence:weak-copyleft; other flag
-             licence:review; unknown flag licence:unknown (0).
-  activity   pushed <=14d +20, <=30d +15, <=60d +10, <=since-days +5;
-             older than 60d flag stale (0 past since-days).
-  skill      skill/skills in name, description or topics +10.
-  enrich     >=1 SKILL.md +15; checked and none flag no-skill-md -10.
-  opencode   "opencode" mentioned +15; else +5, and flag claude-centric when
-             "claude" is mentioned without "opencode".
-  stars      >=1000 +10, >=200 +7, >=50 +4.
-  stack      no stack tokens (react, tailwind, next.js, nextjs, vue, django,
-             rails, swift, flutter, android, ios) +10; else flag stack-specific.
-  overlap    registry id token (len>=4, not a stopword) found in candidate
-             name/repo slug/topics tokens, or an adopted skill name equal to or
-             a token sequence in the candidate name/repo slug/topics: flag
-             overlap:<id> -10 per entry.
+Defaults: min stars 15, since 180 days, limit 25. Enrichment fetches the git
+tree for every non-registry candidate sequentially (not only a top N).
+
+Gates (no points; payload emits scoring_version 2 and candidate licence_status
+and skill_md_status fields):
+  SKILL.md   only candidates with skill_md_status "verified" are emitted;
+             "none" and "unverified" are excluded and counted under skipped.
+  licence    licence_status "pass" for ALLOWED_LICENCES (MIT, Apache-2.0,
+             BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, CC-BY-4.0, CC0-1.0,
+             Unlicense); "review" for weak copyleft (MPL-2.0, LGPL-*,
+             CC-BY-SA-*); "blocked" for everything else including GPL/AGPL,
+             unknown, and missing. No licence points or flags.
+  registry   exact repo matches stay in in_registry (not ranked); token or
+             adopted-skill overlap on non-registry candidates adds the
+             informational flag overlap:<id> only (no points, no exclusion).
+
+Scoring signals (verified candidates only, max 75; reasons mirror the chips):
+  skill      verified SKILL.md +35 ("SKILL.md +35").
+  stars      >=1000 +20, >=250 +12, >=75 +6, else 0.
+  freshness  pushed <=30d +10, <=90d +5, else 0 (GitHub pushed date, not a
+             meaningful-commit check; missing pushed_at scores 0, no stale flag).
+  multi      >=2 SKILL.md paths or >=1 script file +10 ("multi-skill pack").
+  Not scored: opencode mention, skill terms, topics, stack, registry overlap.
 
 Sort: (-score, -stars, full_name.lower()); --limit applies after sort.
 Exit codes: 0 ok, 1 bad registry/config/fixture, 2 argparse usage, 3 rate limited
@@ -156,8 +160,8 @@ def build_queries(min_stars: int, since: str) -> list[dict]:
         {"id": "q3", "query": f"topic:claude-skills stars:>={min_stars} pushed:>={since}",
          "sort": "updated"},
         {"id": "q4",
-         "query": f'"agent skills" in:name,description,readme '
-                  f"stars:>={max(min_stars, 100)} pushed:>={since}",
+         "query": f'"agent skills" in:name,description '
+                  f"stars:>={min_stars} pushed:>={since}",
          "sort": "stars"},
     ]
 
@@ -206,6 +210,14 @@ def normalize_licence(item: dict) -> str:
     return str(spdx)
 
 
+def licence_status(licence: str) -> str:
+    if licence in ALLOWED_LICENCES:
+        return "pass"
+    if licence in WEAK_COPYLEFT_EXACT or licence.startswith(WEAK_COPYLEFT_PREFIXES):
+        return "review"
+    return "blocked"
+
+
 def tokenize(text: str) -> list[str]:
     return [tok for tok in re.split(r"[^a-z0-9]+", (text or "").lower()) if tok]
 
@@ -235,13 +247,15 @@ def normalize_item(item: dict, source_id: str, today: date) -> dict:
     tokens = set(tokenize(text))
     stack_text = " ".join([description, " ".join(topics)])
     pushed_raw = str(item.get("pushed_at") or "")
+    licence = normalize_licence(item)
     return {
         "full_name": full_name,
         "repo_url": url,
         "name": name,
         "description": description,
         "stars": int(item.get("stargazers_count") or 0),
-        "licence": normalize_licence(item),
+        "licence": licence,
+        "licence_status": licence_status(licence),
         "pushed_at": pushed_raw[:10],
         "topics": topics,
         "archived": bool(item.get("archived", False)),
@@ -254,6 +268,7 @@ def normalize_item(item: dict, source_id: str, today: date) -> dict:
         "flags": [],
         "score": 0,
         "reasons": [],
+        "skill_md_status": "unverified",
         "skill_md_paths": [],
         "script_files": [],
         "_default_branch": str(item.get("default_branch") or "main"),
@@ -333,6 +348,16 @@ def overlap_hits(candidate: dict, registry: dict, skip_id: str | None) -> list[s
     return hits
 
 
+def enrich_status(state: dict | None) -> str:
+    if not state or state.get("error") or not state.get("checked"):
+        return "unverified"
+    if state.get("skill_md_paths"):
+        return "verified"
+    if state.get("truncated"):
+        return "unverified"
+    return "none"
+
+
 def score_candidate(
     candidate: dict,
     today: date,
@@ -341,90 +366,54 @@ def score_candidate(
     enrich: dict | None,
     skip_overlap_id: str | None = None,
 ) -> None:
-    score = 0
     flags: list[str] = []
     reasons: list[str] = []
 
-    def add(delta: int, reason: str) -> None:
-        nonlocal score
-        score += delta
-        reasons.append(reason)
-
-    licence = candidate["licence"]
-    if licence in ALLOWED_LICENCES:
-        add(30, f"{licence} +30")
-    elif licence in WEAK_COPYLEFT_EXACT or licence.startswith(WEAK_COPYLEFT_PREFIXES):
-        add(5, f"{licence} +5")
-        flags.append("licence:weak-copyleft")
-    elif licence == "unknown":
-        flags.append("licence:unknown")
-    else:
-        flags.append("licence:review")
-
-    pushed = None
-    if candidate["pushed_at"]:
-        try:
-            pushed = date.fromisoformat(candidate["pushed_at"])
-        except ValueError:
-            pushed = None
-    if pushed is not None:
-        age = max((today - pushed).days, 0)
-        if age <= 14:
-            add(20, f"pushed {age}d +20")
-        elif age <= 30:
-            add(15, f"pushed {age}d +15")
-        elif age <= 60:
-            add(10, f"pushed {age}d +10")
-        elif age <= since_days:
-            add(5, f"pushed {age}d +5")
-        if age > 60:
-            flags.append("stale")
-    else:
-        flags.append("stale")
-
-    if candidate["skill_terms"]:
-        add(10, "skill terms +10")
-
     if enrich is not None:
-        if enrich.get("error"):
-            flags.append("enrich-error")
-        elif enrich.get("checked"):
-            paths = enrich.get("skill_md_paths") or []
-            if paths:
-                add(15, "SKILL.md +15")
-            else:
-                add(-10, "no-skill-md -10")
-                flags.append("no-skill-md")
-            if enrich.get("truncated"):
-                flags.append("tree-truncated")
+        candidate["skill_md_paths"] = list(enrich.get("skill_md_paths") or [])
+        candidate["script_files"] = list(enrich.get("script_files") or [])
+        candidate["skill_md_status"] = enrich_status(enrich)
+        if enrich.get("truncated"):
+            flags.append("tree-truncated")
 
-    if candidate["opencode_mentioned"]:
-        add(15, "opencode +15")
+    if candidate["skill_md_status"] == "verified":
+        score = 0
+
+        def add(delta: int, reason: str) -> None:
+            nonlocal score
+            score += delta
+            reasons.append(reason)
+
+        add(35, "SKILL.md +35")
+
+        stars = candidate["stars"]
+        if stars >= 1000:
+            add(20, f"{stars} stars +20")
+        elif stars >= 250:
+            add(12, f"{stars} stars +12")
+        elif stars >= 75:
+            add(6, f"{stars} stars +6")
+
+        pushed = None
+        if candidate["pushed_at"]:
+            try:
+                pushed = date.fromisoformat(candidate["pushed_at"])
+            except ValueError:
+                pushed = None
+        if pushed is not None:
+            age = max((today - pushed).days, 0)
+            if age <= 30:
+                add(10, f"pushed {age}d +10")
+            elif age <= 90:
+                add(5, f"pushed {age}d +5")
+
+        if len(candidate["skill_md_paths"]) >= 2 or len(candidate["script_files"]) >= 1:
+            add(10, "multi-skill pack +10")
     else:
-        add(5, "opencode mention +5")
-        tokens = set(tokenize(" ".join([
-            candidate["name"], candidate["description"],
-            " ".join(candidate["topics"]),
-        ])))
-        if "claude" in tokens:
-            flags.append("claude-centric")
-
-    stars = candidate["stars"]
-    if stars >= 1000:
-        add(10, f"{stars} stars +10")
-    elif stars >= 200:
-        add(7, f"{stars} stars +7")
-    elif stars >= 50:
-        add(4, f"{stars} stars +4")
-
-    if candidate["stack_specific"]:
-        flags.append("stack-specific")
-    else:
-        add(10, "stack-agnostic +10")
+        score = 0
 
     for eid in overlap_hits(candidate, registry, skip_overlap_id):
         flags.append(f"overlap:{eid}")
-        add(-10, f"overlap:{eid} -10")
 
     candidate["score"] = score
     candidate["reasons"] = reasons
@@ -492,7 +481,6 @@ def scan(
     today: date,
     since_days: int,
     limit: int,
-    enrich_count: int,
     watch: bool,
     fetch: Fetch | None,
     fixtures: Path | None,
@@ -540,17 +528,16 @@ def scan(
     for cand in deduped:
         registry_id = repo_map.get(cand["repo_url"])
         cand["in_registry"] = registry_id is not None
-        score_candidate(cand, today, since_days, registry, None, skip_overlap_id=registry_id)
         if registry_id is not None:
             in_registry.append(cand)
         else:
             candidates.append(cand)
 
-    # Enrich top N by preliminary score, then rescore everyone.
+    # Enrich every non-registry candidate (sequential) so ranking does not
+    # depend on a preliminary score computed before the SKILL.md gate.
     enrich_states: dict[str, dict] = {}
-    if not rate_limited and enrich_count > 0 and candidates:
-        preliminary = sorted(candidates, key=sort_key)[:enrich_count]
-        for cand in preliminary:
+    if not rate_limited:
+        for cand in candidates:
             url_key = cand["repo_url"]
             branch = cand.get("_default_branch") or "main"
             tree_url = f"{API}/repos/{cand['full_name']}/git/trees/{urllib.parse.quote(branch, safe='')}?recursive=1"
@@ -564,7 +551,7 @@ def scan(
                 warnings.append(f"enrich {cand['full_name']}: {exc}")
                 enrich_states[url_key] = {"checked": False, "error": True}
                 continue
-            if not isinstance(tree, dict):
+            if not isinstance(tree, dict) or not isinstance(tree.get("tree"), list):
                 warnings.append(f"enrich {cand['full_name']}: unexpected response shape")
                 enrich_states[url_key] = {"checked": False, "error": True}
                 continue
@@ -577,11 +564,27 @@ def scan(
             }
 
     for cand in candidates:
-        state = enrich_states.get(cand["repo_url"])
-        if state and state.get("checked"):
-            cand["skill_md_paths"] = state.get("skill_md_paths") or []
-            cand["script_files"] = state.get("script_files") or []
-        score_candidate(cand, today, since_days, registry, state)
+        score_candidate(cand, today, since_days, registry, enrich_states.get(cand["repo_url"]))
+    for cand in in_registry:
+        score_candidate(
+            cand, today, since_days, registry, None,
+            skip_overlap_id=repo_map.get(cand["repo_url"]),
+        )
+
+    ranked: list[dict] = []
+    skipped_skill_none = 0
+    skipped_skill_unverified = 0
+    for cand in candidates:
+        status = cand["skill_md_status"]
+        if status == "verified":
+            ranked.append(cand)
+        elif status == "none":
+            skipped_skill_none += 1
+            warnings.append(f"skip {cand['full_name']}: no SKILL.md")
+        else:
+            skipped_skill_unverified += 1
+            warnings.append(f"skip {cand['full_name']}: SKILL.md unverified")
+    candidates = ranked
 
     # Drop internal keys before emitting.
     for cand in candidates:
@@ -637,13 +640,19 @@ def scan(
         exit_code = 0
 
     payload = {
+        "scoring_version": 2,
         "generated": today.isoformat(),
         "queries": [{"id": q["id"], "query": q["query"], "sort": q["sort"]} for q in queries],
         "warnings": warnings,
         "candidates": candidates,
         "in_registry": in_registry,
         "watch": watch_items,
-        "skipped": {"fork": skipped_fork, "archived": skipped_archived},
+        "skipped": {
+            "fork": skipped_fork,
+            "archived": skipped_archived,
+            "skill_md_none": skipped_skill_none,
+            "skill_md_unverified": skipped_skill_unverified,
+        },
     }
     return ScanResult(payload=payload, exit_code=exit_code, registry=registry, warnings=warnings)
 
@@ -684,8 +693,13 @@ def render_markdown(payload: dict, registry: dict, options: dict) -> str:
         f"enrich {options['enrich']}, sources {options['sources']}, "
         f"watch {'on' if options['watch'] else 'off'}",
         "",
-        f"Skipped (fork/archived): {payload['skipped']['fork']} fork, "
-        f"{payload['skipped']['archived']} archived",
+        "Scoring: scoring_version 2; gates: verified SKILL.md, licence "
+        "pass/review/blocked, registry separated; signals max 75",
+        "",
+        f"Skipped: {payload['skipped']['fork']} fork, "
+        f"{payload['skipped']['archived']} archived, "
+        f"{payload['skipped']['skill_md_none']} no SKILL.md, "
+        f"{payload['skipped']['skill_md_unverified']} unverified SKILL.md",
         "",
         "## Warnings",
         "",
@@ -756,15 +770,24 @@ def render_markdown(payload: dict, registry: dict, options: dict) -> str:
         "",
         "## Scoring",
         "",
-        "- licence: allowlist +30; weak copyleft +5 (`licence:weak-copyleft`); other/unknown 0",
-        "  (`licence:review` / `licence:unknown`).",
-        "- activity: pushed <=14d +20, <=30d +15, <=60d +10, <=since-days +5; >60d `stale`.",
-        "- skill terms in name/description/topics +10.",
-        "- enrich: >=1 `SKILL.md` +15; checked and none `no-skill-md` -10.",
-        "- opencode mentioned +15; else +5 and `claude-centric` when a Claude mention has no OpenCode mention.",
-        "- stars: >=1000 +10, >=200 +7, >=50 +4.",
-        "- stack-agnostic +10; stack tokens `stack-specific` +0.",
-        "- registry overlap (id token or adopted skill name): `overlap:<id>` -10 each.",
+        "Scoring version 2 (`scoring_version: 2` in JSON). Gates (no points):",
+        "",
+        "- SKILL.md verified: only `skill_md_status == \"verified\"` candidates are listed;",
+        "  `none`/`unverified` are excluded and counted under `skipped`.",
+        "- licence (`licence_status`): `pass` for MIT/Apache-2.0/BSD-2-Clause/BSD-3-Clause/",
+        "  ISC/0BSD/CC-BY-4.0/CC0-1.0/Unlicense, `review` for weak copyleft (MPL-2.0, LGPL-*,",
+        "  CC-BY-SA-*), `blocked` for everything else including GPL/AGPL/unknown/missing.",
+        "- registry: exact repo matches stay in `in_registry`; token/adopted-skill overlap",
+        "  adds `overlap:<id>` flag only (no points, no exclusion).",
+        "",
+        "Signals (verified candidates only, max 75):",
+        "",
+        "- verified `SKILL.md` +35 (`SKILL.md +35`).",
+        "- stars: >=1000 +20, >=250 +12, >=75 +6.",
+        "- freshness: pushed <=30d +10, <=90d +5, older 0 (GitHub pushed date, not a",
+        "  meaningful-commit check; missing pushed_at 0).",
+        "- multi-skill pack: >=2 `SKILL.md` paths or >=1 script file +10.",
+        "- not scored: opencode mention, skill terms, topics, stack, registry overlap.",
         "- sort: `(-score, -stars, full_name.lower())`; `--limit` applies after sort.",
         "",
         "## Cadence",
@@ -862,7 +885,7 @@ def _non_negative_int(value: str) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="radar.py",
-        description="Skill radar v0: find and score agent-skills repos on GitHub (read-only).",
+        description="Skill radar v2: find and score agent-skills repos on GitHub (read-only).",
     )
     parser.add_argument("command", nargs="?", default="scan", choices=("scan",),
                         help="command to run (default: scan)")
@@ -872,16 +895,14 @@ def build_parser() -> argparse.ArgumentParser:
                         help="report path (.md or .json; default docs/RADAR.md)")
     parser.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY,
                         help="registry JSON path (default frameworks/registry.json)")
-    parser.add_argument("--since-days", type=_positive_int, default=90,
-                        help="activity window in days (default: 90)")
-    parser.add_argument("--min-stars", type=_non_negative_int, default=50,
-                        help="minimum GitHub stars (default: 50)")
+    parser.add_argument("--since-days", type=_positive_int, default=180,
+                        help="activity window in days (default: 180)")
+    parser.add_argument("--min-stars", type=_non_negative_int, default=15,
+                        help="minimum GitHub stars (default: 15)")
     parser.add_argument("--limit", type=_positive_int, default=25,
                         help="max candidates in report (default: 25)")
     parser.add_argument("--sources", default="all",
                         help="all or comma list of q1,q2,q3,q4 (default: all)")
-    parser.add_argument("--enrich", type=_non_negative_int, default=5,
-                        help="enrich top N candidates with tree data (default: 5)")
     parser.add_argument("--no-watch", action="store_true",
                         help="skip commits check for registry entries")
     parser.add_argument("--fixtures", type=Path, default=None,
@@ -923,7 +944,6 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
             today=today,
             since_days=args.since_days,
             limit=args.limit,
-            enrich_count=args.enrich,
             watch=not args.no_watch,
             fetch=fetch,
             fixtures=Path(args.fixtures) if args.fixtures is not None else None,
@@ -950,7 +970,7 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
             "since": (today - timedelta(days=args.since_days)).isoformat(),
             "min_stars": args.min_stars,
             "limit": args.limit,
-            "enrich": args.enrich,
+            "enrich": "all",
             "sources": args.sources,
             "watch": not args.no_watch,
         }

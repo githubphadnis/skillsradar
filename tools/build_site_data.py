@@ -16,12 +16,12 @@ if str(_REPO_ROOT) not in sys.path:
 
 from tools import radar
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 DEFAULT_THRESHOLDS = {
-    "min_stars": 50,
-    "since_days": 90,
+    "min_stars": 15,
+    "since_days": 180,
     "limit": 25,
-    "enrich": 5,
+    "enrich": "all",
     "sources": "all",
     "watch": True,
 }
@@ -31,9 +31,11 @@ _SNAPSHOT_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.json$")
 
 CANDIDATE_KEYS = (
     "rank", "full_name", "repo_url", "name", "description", "score", "stars", "licence",
-    "pushed_at", "topics", "flags", "reasons", "opencode_mentioned", "skill_terms",
-    "stack_specific", "skill_md_paths", "script_files", "trend",
+    "licence_status", "pushed_at", "topics", "flags", "reasons", "opencode_mentioned",
+    "skill_terms", "stack_specific", "skill_md_paths", "script_files", "trend",
 )
+
+LICENCE_STATUSES = ("pass", "review", "blocked")
 
 
 class BuildError(Exception):
@@ -87,7 +89,12 @@ def validate_payload(payload: object) -> dict:
             raise BuildError(f"radar payload '{key}' must be a list")
     if not isinstance(payload.get("skipped"), dict):
         raise BuildError("radar payload 'skipped' must be an object")
-    return payload
+    scoring_version = payload.get("scoring_version", 1)
+    if not _is_int(scoring_version) or scoring_version < 1:
+        raise BuildError("radar payload 'scoring_version' must be a positive integer")
+    normalized = dict(payload)
+    normalized["scoring_version"] = scoring_version
+    return normalized
 
 
 def map_candidate(raw: object) -> dict | None:
@@ -97,6 +104,7 @@ def map_candidate(raw: object) -> dict | None:
     if not isinstance(full_name, str) or not full_name.strip():
         return None
     licence = raw.get("licence")
+    licence_status = raw.get("licence_status")
     return {
         "rank": 0,
         "full_name": full_name,
@@ -106,6 +114,7 @@ def map_candidate(raw: object) -> dict | None:
         "score": _int_or_zero(raw.get("score")),
         "stars": _int_or_zero(raw.get("stars")),
         "licence": licence if isinstance(licence, str) and licence.strip() else "unknown",
+        "licence_status": licence_status if licence_status in LICENCE_STATUSES else "blocked",
         "pushed_at": _string(raw.get("pushed_at")),
         "topics": _list(raw.get("topics")),
         "flags": _list(raw.get("flags")),
@@ -135,11 +144,14 @@ def _previous_candidate(candidate: dict, by_url: dict, by_name: dict) -> dict | 
     return None
 
 
-def _latest_snapshot(history: list[dict] | None, generated: str) -> dict | None:
+def _latest_snapshot(history: list[dict] | None, generated: str,
+                     scoring_version: int = 1) -> dict | None:
     snapshots = [
         s for s in (history or [])
         if isinstance(s, dict) and _valid_date(s.get("generated"))
         and s.get("generated") < generated and isinstance(s.get("candidates"), list)
+        and _is_int(s.get("scoring_version", 1))
+        and s.get("scoring_version", 1) == scoring_version
     ]
     if not snapshots:
         return None
@@ -150,8 +162,9 @@ def _sign(value: int) -> int:
     return (value > 0) - (value < 0)
 
 
-def compute_trends(candidates: list[dict], history: list[dict] | None, generated: str) -> None:
-    snapshot = _latest_snapshot(history, generated)
+def compute_trends(candidates: list[dict], history: list[dict] | None, generated: str,
+                   scoring_version: int = 1) -> None:
+    snapshot = _latest_snapshot(history, generated, scoring_version)
     if snapshot is None:
         for candidate in candidates:
             candidate["trend"] = "flat"
@@ -190,6 +203,10 @@ def _snapshot_problem(snapshot: object, stem: str) -> str | None:
         return "snapshot 'generated' does not match file name"
     if not isinstance(snapshot.get("candidates"), list):
         return "snapshot must contain a 'candidates' list"
+    if "scoring_version" in snapshot:
+        version = snapshot.get("scoring_version")
+        if not _is_int(version) or version < 1:
+            return "snapshot 'scoring_version' must be a positive integer"
     return None
 
 
@@ -225,12 +242,14 @@ def build_site_data(payload: dict, thresholds: dict | None = None,
     elif not isinstance(thresholds, dict):
         raise BuildError("thresholds must be an object")
 
+    scoring_version = payload["scoring_version"]
     warnings = list(payload["warnings"])
     candidates = _ranked(payload["candidates"])
-    compute_trends(candidates, history, payload["generated"])
+    compute_trends(candidates, history, payload["generated"], scoring_version)
 
     return {
         "schema_version": SCHEMA_VERSION,
+        "scoring_version": scoring_version,
         "generated": payload["generated"],
         "thresholds": thresholds,
         "sources": payload["queries"],
@@ -262,7 +281,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--min-stars", type=int, default=DEFAULT_THRESHOLDS["min_stars"])
     parser.add_argument("--since-days", type=int, default=DEFAULT_THRESHOLDS["since_days"])
     parser.add_argument("--limit", type=int, default=DEFAULT_THRESHOLDS["limit"])
-    parser.add_argument("--enrich", type=int, default=DEFAULT_THRESHOLDS["enrich"])
+    parser.add_argument("--enrich", default=DEFAULT_THRESHOLDS["enrich"])
     parser.add_argument("--sources", default=DEFAULT_THRESHOLDS["sources"])
     parser.add_argument("--no-watch", action="store_true")
     return parser

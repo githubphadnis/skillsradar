@@ -2,9 +2,9 @@
 
 - Source repo: `oc_baseline_setup`
 - Source path: `frameworks/radar.py`
-- Source commit: `b2544c87ffbab2e8c0145e0d0e7478cdd2b79a0b` (added in `cd2bac7`)
+- Source commit: `0d0783c98df934d40cc3d300462169d50b4ec67b` (radar v2)
 - Vendored date: 2026-12-30
-- sha256: 68fe8de7ec2e35a988f2f2634870cdd9ff65125346b4941494f372be99b2ce88
+- sha256: 48f5a12d23294cf53327a6c36405587fefffa837d21412af644f07c8e1bef67c
 
 ## Sync rule
 

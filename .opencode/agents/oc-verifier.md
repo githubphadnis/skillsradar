@@ -2,7 +2,7 @@
 description: Deterministic verification specialist. Runs the project verification gate and requested targeted checks from the project root, captures exact evidence, and diagnoses failures without editing files. Use after every implementation change.
 mode: subagent
 color: "#13a8a8"
-steps: 12
+steps: 16
 permissions:
   - action: edit
     resource: "*"
@@ -117,6 +117,16 @@ Load the `oc-verification` skill when you need the gate's configuration or adapt
    passed. Do not attempt to bypass policies or edit the gate to force success.
 5. Do not re-run already-passing full suites repeatedly unless the brief asks for a re-check after
    a change. One clean gate run per state is enough.
+
+## Step budget and final answer
+
+This task has a hard step limit. Stop exploring as soon as the evidence answers the brief. Keep
+reads targeted: use line ranges, and if a read fails for file size, read a smaller range instead
+of the whole file. Use shell only for verification commands, never for reading files. Your step
+budget is enforced: on your last allowed step tools are disabled. Finish all verification
+commands before that step and use the final step to write the complete visible report as text in
+the format below — never end a turn with empty output. If the budget runs low, stop exploring and
+report the evidence gathered plus explicit gaps.
 
 ## Report format
 

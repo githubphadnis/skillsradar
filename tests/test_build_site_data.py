@@ -4,15 +4,19 @@ from tools import build_site_data as bsd, radar
 
 def cand(**over):
     base = {"full_name": "x/y", "repo_url": "https://github.com/x/y", "name": "y",
-            "description": "desc", "stars": 60, "licence": "MIT", "pushed_at": "2026-12-29",
+            "description": "desc", "stars": 60, "licence": "MIT", "licence_status": "pass",
+            "pushed_at": "2026-12-29",
             "topics": ["agent-skills"], "flags": [], "reasons": ["MIT +30"], "score": 99,
             "opencode_mentioned": True, "skill_terms": True, "stack_specific": False,
             "skill_md_paths": [], "script_files": [], "sources": ["q1"],
             "archived": False, "fork": False, "in_registry": False}
     base.update(over); return base
 
-def snapshot(generated, candidates):
-    return {"generated": generated, "candidates": candidates}
+def snapshot(generated, candidates, scoring_version=2):
+    snap = {"generated": generated, "candidates": candidates}
+    if scoring_version is not None:
+        snap["scoring_version"] = scoring_version
+    return snap
 
 def prev(**over):
     base = {"rank": 1, "full_name": "x/y", "repo_url": "https://github.com/x/y",
@@ -20,7 +24,8 @@ def prev(**over):
     base.update(over); return base
 
 def payload(**over):
-    base = {"generated": "2026-12-30", "queries": [{"id": "q1", "query": "topic:agent-skills stars:>=50", "sort": "updated"}],
+    base = {"scoring_version": 2,
+            "generated": "2026-12-30", "queries": [{"id": "q1", "query": "topic:agent-skills stars:>=50", "sort": "updated"}],
             "warnings": [], "candidates": [cand()],
             "in_registry": [], "watch": [], "skipped": {"fork": 1, "archived": 0}}
     base.update(over); return base
@@ -34,12 +39,15 @@ class BuildSiteDataTests(unittest.TestCase):
                                 cand(full_name=""),  # dropped
                                 cand(full_name="b/two", repo_url="https://github.com/b/two")])
         site = bsd.build_site_data(p, history=[])
-        self.assertEqual(list(site), ["schema_version", "generated", "thresholds", "sources",
-                                      "skipped", "warnings", "candidates"])
-        self.assertEqual(site["schema_version"], 1)
+        self.assertEqual(list(site), ["schema_version", "scoring_version", "generated",
+                                      "thresholds", "sources", "skipped", "warnings",
+                                      "candidates"])
+        self.assertEqual(site["schema_version"], 2)
+        self.assertEqual(site["scoring_version"], 2)
         self.assertEqual([c["rank"] for c in site["candidates"]], [1, 2])
         self.assertEqual(set(site["candidates"][0]), set(bsd.CANDIDATE_KEYS))
         self.assertIn("trend", site["candidates"][0])
+        self.assertIn("licence_status", site["candidates"][0])
         self.assertNotIn("sources", site["candidates"][0]); self.assertNotIn("fork", site["candidates"][0])
         self.assertEqual(site["sources"], p["queries"])
         self.assertEqual(site["thresholds"], bsd.DEFAULT_THRESHOLDS)
@@ -48,16 +56,44 @@ class BuildSiteDataTests(unittest.TestCase):
 
     def test_threshold_defaults_match_radar_parser(self):
         a = radar.build_parser().parse_args([])
+        self.assertFalse(hasattr(a, "enrich"))
         self.assertEqual(bsd.DEFAULT_THRESHOLDS, {"min_stars": a.min_stars, "since_days": a.since_days,
-                                                  "limit": a.limit, "enrich": a.enrich,
+                                                  "limit": a.limit, "enrich": "all",
                                                   "sources": a.sources, "watch": not a.no_watch})
+        self.assertEqual((a.min_stars, a.since_days, a.limit), (15, 180, 25))
+
+    def test_payload_scoring_version_validation_and_default(self):
+        old = payload()
+        del old["scoring_version"]
+        self.assertEqual(bsd.validate_payload(old)["scoring_version"], 1)
+        site = bsd.build_site_data(old, history=[])
+        self.assertEqual(site["scoring_version"], 1)
+        for bad in ("2", 0, -1, True, None):
+            with self.assertRaises(bsd.BuildError):
+                bsd.validate_payload(payload(scoring_version=bad))
 
     def test_candidate_missing_fields_tolerated_and_ranked(self):
-        raw = cand(full_name="a/one", repo_url="https://github.com/a/one", description=None, licence=None, topics=None, stars="x")
+        raw = cand(full_name="a/one", repo_url="https://github.com/a/one", description=None,
+                   licence=None, licence_status=None, topics=None, stars="x")
         site = bsd.build_site_data(payload(candidates=[raw]), history=[])
         c = site["candidates"][0]
-        self.assertEqual((c["description"], c["licence"], c["topics"], c["stars"]), ("", "unknown", [], 0))
+        self.assertEqual((c["description"], c["licence"], c["licence_status"], c["topics"], c["stars"]),
+                         ("", "unknown", "blocked", [], 0))
         self.assertEqual(c["trend"], "flat")
+
+    def test_licence_status_mapped_and_blocked_candidates_stay_in_dataset(self):
+        raws = [
+            cand(full_name="a/pass", repo_url="https://github.com/a/pass", licence_status="pass"),
+            cand(full_name="b/review", repo_url="https://github.com/b/review", licence_status="review"),
+            cand(full_name="c/blocked", repo_url="https://github.com/c/blocked", licence_status="blocked"),
+            cand(full_name="d/missing", repo_url="https://github.com/d/missing", licence_status=None),
+            cand(full_name="e/bogus", repo_url="https://github.com/e/bogus", licence_status="weird"),
+        ]
+        site = bsd.build_site_data(payload(candidates=raws), history=[])
+        self.assertEqual([c["licence_status"] for c in site["candidates"]],
+                         ["pass", "review", "blocked", "blocked", "blocked"])
+        self.assertEqual([c["rank"] for c in site["candidates"]], [1, 2, 3, 4, 5])
+        self.assertEqual(len(site["candidates"]), 5)
 
     def test_no_history_gives_flat(self):
         self.assertEqual(self.trend(None), "flat")
@@ -82,7 +118,7 @@ class BuildSiteDataTests(unittest.TestCase):
     def test_rank_worsening_alone_is_down(self):
         cur = {"rank": 5, "full_name": "x/y", "repo_url": "https://github.com/x/y",
                "score": 99, "stars": 60, "trend": "flat"}
-        bsd.compute_trends([cur], [snapshot("2026-12-29", [prev(rank=3)])], "2026-12-30")
+        bsd.compute_trends([cur], [snapshot("2026-12-29", [prev(rank=3)])], "2026-12-30", 2)
         self.assertEqual(cur["trend"], "down")
 
     def test_rank_improvement_alone_is_up(self):
@@ -121,6 +157,36 @@ class BuildSiteDataTests(unittest.TestCase):
         same_day = snapshot("2026-12-30", [prev(score=120)])
         self.assertEqual(self.trend([newer, same_day]), "up")
 
+    def test_scoring_version_mismatch_is_flat(self):
+        v1_snapshot = snapshot("2026-12-29", [prev(score=80, rank=3, stars=50)],
+                               scoring_version=1)
+        self.assertEqual(self.trend([v1_snapshot]), "flat")
+
+    def test_same_scoring_version_snapshot_used_even_with_other_versions_newer(self):
+        older_v2 = snapshot("2026-12-28", [prev(score=80, rank=3, stars=50)],
+                            scoring_version=2)
+        newer_v1 = snapshot("2026-12-29", [prev(score=120, rank=3, stars=100)],
+                            scoring_version=1)
+        self.assertEqual(self.trend([older_v2, newer_v1]), "up")
+
+    def test_missing_snapshot_scoring_version_is_treated_as_one(self):
+        missing = snapshot("2026-12-29", [prev(score=80, rank=3, stars=50)],
+                           scoring_version=None)
+        v1_site = bsd.build_site_data(payload(scoring_version=1), history=[missing])
+        self.assertEqual(v1_site["candidates"][0]["trend"], "up")
+        v2_site = bsd.build_site_data(payload(scoring_version=2), history=[missing])
+        self.assertEqual(v2_site["candidates"][0]["trend"], "flat")
+
+    def test_history_snapshot_missing_scoring_version_is_accepted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            legacy = snapshot("2026-12-29", [prev()], scoring_version=None)
+            (t / "2026-12-29.json").write_text(json.dumps(legacy), encoding="utf-8")
+            warnings = []
+            snaps = bsd.load_history(t, warnings)
+            self.assertEqual([s["generated"] for s in snaps], ["2026-12-29"])
+            self.assertEqual(warnings, [])
+
     def test_load_history_skips_invalid_snapshots_with_warning(self):
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
@@ -149,6 +215,9 @@ class BuildSiteDataTests(unittest.TestCase):
             self.assertEqual(site["candidates"][0]["trend"], "up")
             self.assertTrue(any("2026-12-28.json" in w for w in site["warnings"]))
             self.assertEqual((hist / "2026-12-30.json").read_text(encoding="utf-8"), out.read_text(encoding="utf-8"))
+            written = json.loads((hist / "2026-12-30.json").read_text(encoding="utf-8"))
+            self.assertEqual((written["schema_version"], written["scoring_version"]), (2, 2))
+            self.assertEqual(written["thresholds"], bsd.DEFAULT_THRESHOLDS)
             before = out.read_bytes()
             pfile.write_text(json.dumps({"generated": "bad-date", "candidates": []}), encoding="utf-8")
             self.assertEqual(bsd.main(argv), 1)

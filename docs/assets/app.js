@@ -2,6 +2,7 @@
 
 const DATA_URL = "data/radar.json";
 const DATA_UNAVAILABLE_MESSAGE = "Radar data unavailable";
+const STALE_DATA_MESSAGE = "Showing data from the previous scoring run. The v2 scoring refresh arrives after the next daily radar run.";
 const PAGE_SIZE = 25;
 
 const TREND_VIEWS = {
@@ -14,10 +15,20 @@ function trendView(trend) {
   return Object.prototype.hasOwnProperty.call(TREND_VIEWS, trend) ? TREND_VIEWS[trend] : TREND_VIEWS.flat;
 }
 
+const LICENCE_GATE_LABELS = {
+  review: "licence review",
+  blocked: "licence blocked",
+};
+
+function licenceGateLabel(status) {
+  return Object.prototype.hasOwnProperty.call(LICENCE_GATE_LABELS, status) ? LICENCE_GATE_LABELS[status] : "";
+}
+
 const filterState = {
   query: "",
   opencodeOnly: false,
   licence: "",
+  showBlocked: false,
   hideFlagged: false,
   sort: "score",
 };
@@ -44,10 +55,12 @@ function filterCandidates(candidates, state) {
   const query = String((state && state.query) || "").trim().toLowerCase();
   const licence = (state && state.licence) || "";
   const opencodeOnly = Boolean(state && state.opencodeOnly);
+  const showBlocked = Boolean(state && state.showBlocked);
   const hideFlagged = Boolean(state && state.hideFlagged);
   const sort = (state && state.sort) || "score";
 
   const visible = list.filter((cand) => {
+    if (!showBlocked && cand.licence_status === "blocked") return false;
     if (opencodeOnly && !cand.opencode_mentioned) return false;
     if (hideFlagged && Array.isArray(cand.flags) && cand.flags.length > 0) return false;
     if (licence && (cand.licence || "unknown") !== licence) return false;
@@ -182,6 +195,8 @@ function renderCandidates(site) {
     const stars = Number.isFinite(Number(cand.stars)) ? Number(cand.stars) : 0;
     meta.appendChild(make("span", null, stars.toLocaleString("en") + " stars"));
     meta.appendChild(make("span", null, cand.licence || "unknown licence"));
+    const gateLabel = licenceGateLabel(cand.licence_status);
+    if (gateLabel) meta.appendChild(make("span", "gate-badge gate-" + cand.licence_status, gateLabel));
     if (cand.pushed_at) meta.appendChild(make("span", null, "pushed " + cand.pushed_at));
     body.appendChild(meta);
 
@@ -266,27 +281,30 @@ function renderStatic(site) {
     filterState.licence = licenceSelect.value;
   }
 
+  const notices = [];
+  if (site.scoring_version !== 2) notices.push(STALE_DATA_MESSAGE);
   const warnings = Array.isArray(site.warnings) ? site.warnings : [];
-  if (warnings.length > 0) {
-    showNotice("Data warnings: " + warnings.join(" · "));
-  }
+  if (warnings.length > 0) notices.push("Data warnings: " + warnings.join(" · "));
+  if (notices.length > 0) showNotice(notices.join(" "));
 }
 
 function readFilterState() {
   const search = document.getElementById("search");
   const opencode = document.getElementById("filter-opencode");
   const licence = document.getElementById("filter-licence");
+  const showBlocked = document.getElementById("filter-show-blocked");
   const hideFlagged = document.getElementById("filter-hide-flagged");
   const sort = document.getElementById("sort");
   filterState.query = search ? search.value : "";
   filterState.opencodeOnly = Boolean(opencode && opencode.checked);
   filterState.licence = licence ? licence.value : "";
+  filterState.showBlocked = Boolean(showBlocked && showBlocked.checked);
   filterState.hideFlagged = Boolean(hideFlagged && hideFlagged.checked);
   filterState.sort = sort && sort.value ? sort.value : "score";
 }
 
 function wireFilters() {
-  const ids = ["search", "filter-opencode", "filter-licence", "filter-hide-flagged", "sort"];
+  const ids = ["search", "filter-opencode", "filter-licence", "filter-show-blocked", "filter-hide-flagged", "sort"];
   ids.forEach((id) => {
     const control = document.getElementById(id);
     if (!control) return;

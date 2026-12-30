@@ -46,6 +46,15 @@ or push unless the brief or a standing repo rule explicitly asks.
 - Run targeted format/lint/typecheck/test commands for the files you touched before returning.
   The full deterministic gate is the verifier's job, not something to fake.
 
+## Step budget and final answer
+
+This task has a hard step limit. Stop exploring as soon as the brief can be answered, and keep
+reads targeted: use line ranges; if a read fails for file size, read a smaller range instead of
+the whole file. Your step budget is enforced: on your last allowed step tools are disabled.
+Finish all file reads and edits before that step and use the final step to write the complete
+visible report as text in the format below — never end a turn with empty output. If the budget
+runs low, stop and report what changed plus explicit gaps or blockers.
+
 ## Report format
 
 - **Summary:** what changed and why, with file paths.
