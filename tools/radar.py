@@ -580,10 +580,8 @@ def scan(
             ranked.append(cand)
         elif status == "none":
             skipped_skill_none += 1
-            warnings.append(f"skip {cand['full_name']}: no SKILL.md")
         else:
             skipped_skill_unverified += 1
-            warnings.append(f"skip {cand['full_name']}: SKILL.md unverified")
     candidates = ranked
 
     # Drop internal keys before emitting.

@@ -6,7 +6,7 @@ from tools import radar
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_FIELDS = {"id", "status", "repo", "evaluated_sha"}
-SOURCE_COMMIT = "0d0783c98df934d40cc3d300462169d50b4ec67b"
+SOURCE_COMMIT = "0c5fa39fee123eaefa28ad07ae6548cba5027b9a"
 
 
 class RadarVendorTests(unittest.TestCase):

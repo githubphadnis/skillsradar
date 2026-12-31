@@ -213,6 +213,14 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn('<div id="status-notice" class="status-notice" role="status" aria-live="polite" hidden></div>',
                       self.html)
 
+    def test_public_notice_never_renders_raw_data_warnings(self):
+        self.assertNotIn("Data warnings:", self.js)
+        render = self.js[
+            self.js.index("function renderStatic(site)"):self.js.index("function readFilterState()")
+        ]
+        self.assertNotIn("site.warnings", render)
+        self.assertNotIn("warnings.join", render)
+
     def test_hash_decode_guarded_and_fetch_failure_clears_loading_state(self):
         fn = self.js[self.js.index("function openTargetDetails()"):]
         fn = fn[:fn.index("\n}")]

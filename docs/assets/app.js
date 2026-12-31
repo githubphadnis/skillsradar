@@ -281,11 +281,7 @@ function renderStatic(site) {
     filterState.licence = licenceSelect.value;
   }
 
-  const notices = [];
-  if (site.scoring_version !== 2) notices.push(STALE_DATA_MESSAGE);
-  const warnings = Array.isArray(site.warnings) ? site.warnings : [];
-  if (warnings.length > 0) notices.push("Data warnings: " + warnings.join(" · "));
-  if (notices.length > 0) showNotice(notices.join(" "));
+  if (site.scoring_version !== 2) showNotice(STALE_DATA_MESSAGE);
 }
 
 function readFilterState() {
