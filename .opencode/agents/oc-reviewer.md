@@ -61,6 +61,10 @@ or configuration drift. Ignore pure style preferences unless they create a real 
   actionable). Do not inflate severity.
 - Check that the change stays in scope, does not weaken tests or checks, and does not introduce
   secrets or unsafe defaults.
+- For user-facing UI or data-driven changes, look for rendered verification evidence against the
+  real/refreshed data; missing rendered evidence is at least High (blocker if the UI could visibly
+  misbehave). Flag raw or unbounded data content surfaced into user-facing notices or banners
+  (for example dumping a warning list) as a UI defect.
 - If the verification gate did not run or failed, say so in your verdict; review does not replace
   verification.
 - Check that the skills routed in the brief were actually used, or that a skip has a stated reason.

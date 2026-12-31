@@ -125,3 +125,17 @@ When reporting to the orchestrator:
   not passed, and say why.
 - Never modify the gate, its config, or application code to make a result green; the verifier is
   read-only. If the gate needs a fix, report it to the orchestrator.
+
+## Rendered UI verification
+
+The deterministic gate and static string/CSS tests are not UI verification. When a change touches
+user-facing UI, web pages, static sites, or data-driven front ends:
+
+- Render the actual page in a real browser or preview (in-app browser or screenshot tools;
+  `ce-test-browser` when installed) against the real, current data, not fixtures alone.
+- Inspect the DOM, console errors, and a screenshot; quote that evidence in the report.
+- After any automated workflow, CI job, pipeline, or import refreshes data, commits artifacts, or
+  deploys, re-run the rendered check against the refreshed state; an unrefreshed preview is not
+  proof.
+- If no rendered check is possible (no browser/screenshot tool, blocked command, no running app),
+  report `UNVERIFIED (rendered UI: <why>)`; never report a pass from static tests alone.

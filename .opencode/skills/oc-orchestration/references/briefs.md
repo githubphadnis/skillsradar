@@ -89,12 +89,15 @@ Acceptance criteria:
 
 Checks to run before reporting:
 - <targeted test/lint/typecheck commands, if known>
+- For UI/web/static/data-driven changes: rendered check in a real browser/preview against current
+  data (screenshot/DOM/console), after any workflow refresh; report the exact gap if impossible.
 - The full verification gate is run by oc-verifier; do not claim it passed.
 
 Report:
 - Summary of changes with file paths.
 - Tests added/updated and what they cover.
 - Exact checks run and outcomes; blocked commands with reason.
+- Rendered-UI evidence or the exact gap (for UI changes).
 - Deviations, concerns, residual risks, blockers.
 
 <common footer>
@@ -114,6 +117,10 @@ Run:
    only if python is unavailable; report which interpreter you used)
    Add --keep-going when <collect all static and test failures in one pass: yes/no>.
 2. Additional targeted checks (optional): <commands, if any>
+3. Rendered UI (only if the change touches UI/web/static/data-driven pages): real browser/preview
+   against current data (in-app browser or screenshot tools; ce-test-browser when installed) with
+   DOM, console-error, and screenshot evidence; re-check after any automated data refresh; report
+   UNVERIFIED (rendered UI: <why>) if unavailable.
 
 Do not edit files or configuration. If a command is blocked or times out, report it as
 BLOCKED/ERROR. Report:
@@ -122,6 +129,7 @@ BLOCKED/ERROR. Report:
 - For each failure: step, command, exit code, and the smallest useful error excerpt with
   file:line references
 - Additional check commands and outcomes
+- Rendered-UI evidence or UNVERIFIED (rendered UI: <why>)
 - Notes: timeouts, missing tools, skipped checks
 
 <common footer>

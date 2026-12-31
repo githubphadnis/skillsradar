@@ -17,14 +17,26 @@ This project uses the OC Baseline workflow for OpenCode. These rules apply to ev
   collecting all static and test failures in one pass). The gate prefers a project-local `.venv`
   interpreter automatically; otherwise it uses the interpreter running it. Do not report a check as
   passing unless you observed the command, exit code, and result. A zero-step run or blocked command
-  is not a pass.
+  is not a pass. UI sign-off is rendered: any change touching UI, web pages, static sites, or
+  data-driven front ends requires a rendered check in a real browser or preview (in-app browser or
+  screenshot tools; `ce-test-browser` when installed) against real current data, with DOM,
+  console, and screenshot evidence in the final answer. The gate and static tests are not UI
+  verification; if no rendered check was possible, report `UNVERIFIED (rendered UI: <why>)` and do
+  not call it done. After an automated workflow, CI job, pipeline, or import refreshes data,
+  commits artifacts, or deploys, re-verify the refreshed state; an unrefreshed preview is not proof.
 - Do not weaken, skip, or delete tests, lint rules, or type checks to make a check green. Add or
   update tests for new behavior and failure paths. Do not add dependencies without a concrete
   reason.
-- Non-trivial tasks close through the learnings loop (`oc-learnings` skill): record root-cause
-  entries with `learn.py add`, run `learn.py candidates` and promote repeated classes or missing
-  rules into ONE owning file, run `learn.py audit --since <task-start-ISO or duration>`, and report
-  the audit result on a `Learnings:` line in the final answer.
+- Learnings loop (`oc-learnings` skill): at task start read the digest and search the ledger
+  (`~/.config/opencode/oc-learnings/LEARNINGS.md`; `learn.py list --query`/`--area`); record
+  root-cause entries with `learn.py add` immediately at the first failure or surprise, not only at
+  close; promote repeated classes or missing rules into ONE owning file; for non-trivial tasks run
+  `learn.py audit --since <task-start-ISO or duration>` and report the audit result on a
+  `Learnings:` line in the final answer.
+- Handoffs are verified: create/update them with the `ce-handoff` flow/format from verified
+  current state after read-only checks of machine-local facts (git HEAD/branch/clean state, file
+  paths, config/registry claims), regenerating on material change; on resume run those checks
+  first and report any drift before acting.
 - Do not commit, push, rewrite history, or run destructive commands unless the user explicitly
   asks (or a repo standing rule says to push). Hard policies block `git reset --hard`,
   `git clean`, `--no-verify` commits, and PowerShell/pwsh (`git push` is allowed); never try to

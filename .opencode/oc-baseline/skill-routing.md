@@ -7,16 +7,16 @@ The orchestrator reads this table at task start, picks the smallest set of skill
 - Implementation plan before coding: `writing-plans`
 - Tests before implementation: TDD (`test-driven-development`)
 - Any bug, failing test or unexpected behaviour: `systematic-debugging` before proposing fixes
-- Before claiming done or passing: `verification-before-completion`, then the deterministic gate
+- Before claiming done or passing: `verification-before-completion`, then the deterministic gate; rendered-UI sign-off is mandatory for UI/web/static/data-driven changes (real browser/preview or screenshot tools; `ce-test-browser` when installed) and refreshed data is re-verified after automated workflows/CI/deploys
 - Completing a task or branch, before review/merge: `requesting-code-review` / `receiving-code-review`
 - Finishing/merging a branch: `finishing-a-development-branch`; parallel independent work: `dispatching-parallel-agents`; isolated workspace: `using-git-worktrees`
 - Simplify after implementation: `ce-simplify-code`
-- Handoff: `ce-handoff`; plain explanation of a decision or change: `ce-explain`; de-slop prose: `ce-noslop`
+- Handoff: `ce-handoff` create flow/format from verified state (read-only git HEAD/branch/clean, file, config checks first; on resume check drift before acting); plain explanation of a decision or change: `ce-explain`; de-slop prose: `ce-noslop`
 - Choosing between ideas: `ce-bakeoff`; generate options: `ce-ideate`
 - Writing or editing a skill: `writing-skills`
 
 ## Domain (by task type)
-- User-facing UI (page, component, layout, form, styles, copy): `impeccable` (primary), `oil-ui` for direction/screenshot review, `unslop` for cleanup, `frontend-ui-engineering`, `accessibility-engineering`; verify the rendered result in a real browser (`ce-test-browser` when the agent-browser CLI is installed; otherwise the in-app browser or screenshot tools)
+- User-facing UI (page, component, layout, form, styles, copy): `impeccable` (primary), `oil-ui` for direction/screenshot review, `unslop` for cleanup, `frontend-ui-engineering`, `accessibility-engineering`; rendered verification in a real browser/preview against real current data is mandatory for sign-off (`ce-test-browser` when the agent-browser CLI is installed; otherwise the in-app browser or screenshot tools); static tests alone are not UI proof, and refreshed data is checked after automated workflows
 - New or changed API, module boundary or data contract: `api-and-interface-design`; record the design decision: `documentation-and-adrs`
 - Deprecating, migrating, schema changes, expand/contract: `deprecation-and-migration`
 - Untrusted input, auth, sessions, secrets, payments, third-party services: `security-and-hardening` (a full audit can use the optional candidate cloudflare-security-audit once adopted — not installed yet)

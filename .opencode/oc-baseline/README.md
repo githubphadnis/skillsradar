@@ -77,6 +77,9 @@ On Windows cmd.exe, use `python %USERPROFILE%/.config/opencode/oc-baseline/verif
 - Add another stack adapter as `<project>/.opencode/oc-baseline/verify_adapters/<id>.py` (shipped
   adapters live next to the gate); see
   `.opencode/skills/oc-verification/references/adapter-contract.md`.
+- The gate is not UI verification. UI/web/static/data-driven changes need a rendered browser or
+  preview check against current data (DOM/screenshot/console evidence), re-checked after any
+  automated workflow refresh; if it cannot be rendered, report `UNVERIFIED (rendered UI: <why>)`.
 
 Example `verify.json` with a custom command:
 

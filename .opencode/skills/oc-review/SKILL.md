@@ -40,7 +40,10 @@ evidence, say so in your verdict.
    conventions, public API docs, configuration and migration notes. Raise style only when it
    creates real risk or the project explicitly enforces it.
 10. **Verification status.** Did the deterministic gate run and pass on the current tree? If not,
-    or if it failed, say so; review never substitutes for verification.
+    or if it failed, say so; review never substitutes for verification. For user-facing UI or
+    data-driven changes, require rendered verification evidence against the real/refreshed data;
+    missing rendered evidence is at least High (blocker if the UI could visibly misbehave). Flag
+    raw or unbounded data rendered into user-facing notices or banners as a UI defect.
 
 ## Evidence rules
 

@@ -11,11 +11,13 @@ self-learning loop: consult, record, promote, audit, digest.
 
 ## When it fires
 
-- **Task start:** before planning or debugging in an area, read the curated lessons for that area.
-- **Any failure, blocker, or surprise:** failed gate step, wrong assumption, infra quirk, or
-  operator fix (permissions, network, containers, storage, CI).
-- **Session close:** record anything that cost more than a few minutes, then check promotion
-  candidates so the next session starts smarter.
+- **Task start:** before planning or debugging in an area, read the curated digest (`LEARNINGS.md`)
+  and search the ledger (`list --query`/`--area`) for that area; do not wait for close-out.
+- **Immediately after any failure, blocker, or surprise:** record the root cause right away (failed
+  gate step, wrong assumption, infra quirk, operator fix, permissions, network, containers,
+  storage, CI) instead of deferring it to session close.
+- **Session close:** record anything still missing, promote repeated classes or missing rules,
+  then run the audit so the next session starts smarter.
 
 ## Consult
 

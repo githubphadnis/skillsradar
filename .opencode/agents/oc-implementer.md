@@ -45,6 +45,10 @@ or push unless the brief or a standing repo rule explicitly asks.
   patterns.
 - Run targeted format/lint/typecheck/test commands for the files you touched before returning.
   The full deterministic gate is the verifier's job, not something to fake.
+- For UI changes, verify the rendered output in a real browser or preview with realistic/current
+  data where available, and report the rendered evidence (screenshot/DOM/console) or the exact gap
+  (`UNVERIFIED (rendered UI: <why>)`). Do not infer UI correctness from unit or CSS tests alone. If
+  an automated workflow refreshed the data, check the refreshed state.
 
 ## Step budget and final answer
 
