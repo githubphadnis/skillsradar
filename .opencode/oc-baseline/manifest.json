@@ -7,7 +7,7 @@
   "files": {
     ".opencode/agents/oc-architect.md": "b55274a1f3946cb4ea711f60fbcb5bc67b112286fc01267770ff9f80f00ed379",
     ".opencode/agents/oc-implementer.md": "e064ac00659cae302a3fa1b356ed2a9186b8957ba6b59e6c3920f0935d99345e",
-    ".opencode/agents/oc-orchestrator.md": "03cf0e8fdfd7d0489965ec513173d14fb0af599e801d10d4ad56040fd43f1296",
+    ".opencode/agents/oc-orchestrator.md": "7dd6ba52004c4e3fbe55290b6c3edf9cb968527924cc59073b8c71fd4fd38c36",
     ".opencode/agents/oc-reviewer.md": "0a446accffb9253c72b939fde74d60a553e624e6f6e07c24bae0eaa972cf797d",
     ".opencode/agents/oc-scout.md": "ebc456f5316b44edaede4a25e913411c91511147604614122d1003ccecb8fb4f",
     ".opencode/agents/oc-verifier.md": "229cb36b7a4fd51ae481e76cc3eee4a02b24be5bbc598da64fb61cdcf0c14145",
