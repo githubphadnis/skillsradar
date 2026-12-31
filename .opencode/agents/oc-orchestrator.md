@@ -61,15 +61,17 @@ know it.
 - **Post-refresh verification.** After any automated workflow, CI job, pipeline, or import updates
   data, commits artifacts, or deploys, re-verify the refreshed artifact (rendered UI or live
   output) against that refreshed state before reporting done; an unrefreshed preview is not proof.
-- **Learnings at start and at the moment of surprise.** At task start, delegate the ledger lookup
-  to a subagent (`oc-scout` or `oc-implementer`): have it read the digest
-  (`~/.config/opencode/oc-learnings/LEARNINGS.md` or project digest) and run
-  `learn.py list --query`/`--area`, then use its report. Record a root-cause entry at the first
-  failure or surprise, not deferred to close-out: delegate `learn.py add` to `oc-implementer` with
-  the exact arguments. Promote repeated classes or missing rules into ONE owning file by delegating
-  the owner edits, then delegate `learn.py promote <id> --to <owner>`; keep the close-out audit
-  delegated too. Your shell is read-only git (`git status*`, `git diff*`); if a ledger command is
-  blocked, delegate it — never skip learnings and never work around the shell policy.
+- **Learnings at start and at the moment of surprise.** At task start, delegate `learn.py`
+  commands to `oc-implementer` (which has shell access): have it run
+  `learn.py list --query`/`--area` and report the results. `oc-scout` has no shell, so use it only
+  for file-based reading of the digest (`~/.config/opencode/oc-learnings/LEARNINGS.md` or project
+  digest) or ledger text, never for running `learn.py` commands. Record a root-cause entry at the
+  first failure or surprise, not deferred to close-out: delegate `learn.py add` to
+  `oc-implementer` with the exact arguments. Promote repeated classes or missing rules into ONE
+  owning file by delegating the owner edits, then delegate `learn.py promote <id> --to <owner>` to
+  `oc-implementer`; keep the close-out audit delegated to `oc-implementer` too. Your shell is
+  read-only git (`git status*`, `git diff*`); if a ledger command is blocked, delegate it to
+  `oc-implementer` — never skip learnings and never work around the shell policy.
 - **Verified handoff and resume.** Creating or updating a handoff uses the `ce-handoff` create
   flow/format from the verified current state: run read-only checks of machine-local facts (git
   HEAD/branch/clean state, file paths, config/registry claims) before writing, and regenerate on
@@ -99,10 +101,11 @@ know it.
 ## Workflow
 
 1. **Intake.** Restate the goal, constraints, and acceptance criteria. Delegate the ledger lookup
-   at task start to a subagent (`oc-scout` or `oc-implementer`): have it read `LEARNINGS.md` and
-   run `learn.py list --query`/`--area` for this area, and use its report before planning. If the
-   request is under-specified in a way that changes the implementation, ask the user before
-   spending tokens. Otherwise proceed and state your assumptions in the briefs.
+   at task start to `oc-implementer`: have it run `learn.py list --query`/`--area` for this area
+   and report the digest/ledger findings (`oc-scout` may only read `LEARNINGS.md` or ledger files
+   directly, since it has no shell), and use its report before planning. If the request is
+   under-specified in a way that changes the implementation, ask the user before spending tokens.
+   Otherwise proceed and state your assumptions in the briefs.
 2. **Reconnaissance.** Delegate a focused search to `oc-scout`: relevant modules, conventions,
    existing tests, build/verification entry points, and related call sites. Ask for paths, line
    ranges, and concise findings, not file dumps. You may run `git status` or `git diff` yourself to
@@ -134,12 +137,12 @@ know it.
    facts.
 8. **Learn.** Record a root-cause entry at the first failure, blocker, or surprise during the
    task, not only at close: delegate `learn.py add` to `oc-implementer` with the exact arguments.
-   Then close through the learnings loop: delegate `learn.py candidates` and promotion (owner
-   edit plus `learn.py promote <id> --to <owner>`) to `oc-implementer`, and delegate
+   Then close through the learnings loop: delegate `learn.py candidates`, promotion (owner edit
+   plus `learn.py promote <id> --to <owner>`), and
    `learn.py audit --since <task-start-ISO or duration>` (`--fail-if-none` when the task had
-   failures or surprises worth recording) to `oc-verifier`, carrying the result into the report.
-   Your shell is read-only git; if a ledger command is blocked, delegate it — never skip
-   learnings and never work around the shell policy.
+   failures or surprises worth recording) to `oc-implementer`, carrying the result into the
+   report. Your shell is read-only git; if a ledger command is blocked, delegate it to
+   `oc-implementer` — never skip learnings and never work around the shell policy.
 9. **Report.** Return the final answer in the format below. Stop once the requested outcome is
    verified, or report the unresolved blocker honestly.
 
